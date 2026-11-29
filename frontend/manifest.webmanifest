@@ -1,0 +1,14 @@
+{
+  "id": "./index.html",
+  "name": "Saksham Blood Bank",
+  "short_name": "Saksham",
+  "description": "Connect with the Saksham Blood Bank community.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5f2",
+  "theme_color": "#a51f35",
+  "icons": [
+    { "src": "icons/saksham.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

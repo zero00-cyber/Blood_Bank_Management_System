@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#a51f35">
+  <title>Admin dashboard · Saksham</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/api.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Saksham home"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a>
+    <div class="header-actions"><span id="session-label" class="session-label"></span><button id="logout-button" class="button button-quiet" type="button">Sign out</button></div>
+  </header>
+  <main class="shell page-shell">
+    <section class="page-intro"><p class="eyebrow">STAFF WORKSPACE</p><h1>Administrator dashboard</h1><p class="muted">Review stock levels and manage submitted blood requests.</p></section>
+    <nav class="page-nav" aria-label="Admin sections"><a href="#inventory">Inventory</a><a href="#requests">Requests</a></nav>
+    <div id="notice" class="notice hidden" role="status"></div>
+
+    <section id="inventory" class="card page-section">
+      <div class="section-heading"><div><p class="eyebrow">BLOOD STOCK</p><h2>Inventory</h2></div><button id="refresh-inventory" class="button button-quiet" type="button">Refresh inventory</button></div>
+      <div id="inventory-list" class="list-empty">Loading inventory…</div>
+      <form id="inventory-form" class="stack-form narrow-form subsection">
+        <h3>Update stock</h3>
+        <label>Component<select name="component" required></select></label>
+        <label>Blood group<select name="bloodGroup" required></select></label>
+        <label>Units available<input name="unitsAvailable" type="number" min="0" required></label>
+        <button class="button button-primary" type="submit">Save stock</button>
+      </form>
+    </section>
+
+    <section id="requests" class="card page-section">
+      <div class="section-heading"><div><p class="eyebrow">STAFF REVIEW</p><h2>Blood requests</h2></div><button id="refresh-admin-requests" class="button button-quiet" type="button">Refresh requests</button></div>
+      <div id="admin-requests" class="list-empty">Loading requests…</div>
+    </section>
+    <footer><span>Saksham Blood Bank System</span><span>Administrators make all request and document review decisions.</span></footer>
+  </main>
+</body>
+</html>

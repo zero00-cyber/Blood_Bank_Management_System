@@ -1,0 +1,71 @@
+{
+  "info": {
+    "name": "Saksham Blood Bank API",
+    "description": "Local development API checks. Import into Postman, set baseUrl, and sign in to populate userToken/adminToken. Never use real patient documents in a shared or public environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "userToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "requestId", "value": "" },
+    { "key": "documentId", "value": "" },
+    { "key": "donorProfileId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health and availability",
+      "item": [
+        { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/api/health" } },
+        { "name": "Check availability", "request": { "method": "GET", "url": "{{baseUrl}}/api/availability/O_POSITIVE?units=1" } }
+      ]
+    },
+    {
+      "name": "User auth and requests",
+      "item": [
+        {
+          "name": "User login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('login succeeded', () => pm.response.to.have.status(200));", "let body = {}; try { body = pm.response.json() || {}; } catch (e) { console.warn('Login response was not JSON:', pm.response.text()); }", "if (pm.response.code === 200 && body.accessToken) { pm.collectionVariables.set('userToken', body.accessToken); } else { console.warn('No accessToken saved. Check the HTTP status and response body.'); }"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"ReplaceWithYourPassword123!\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/user/login" }
+        },
+        {
+          "name": "Create blood request",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('request created', () => pm.response.to.have.status(201));", "let body = {}; try { body = pm.response.json() || {}; } catch (e) { console.warn('Request response was not JSON:', pm.response.text()); }", "if (pm.response.code === 201 && body.id) { pm.collectionVariables.set('requestId', body.id); } else { console.warn('No request ID saved. Check the HTTP status and response body.'); }"] } }],
+          "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"bloodGroup\": \"O_POSITIVE\",\n  \"unitsRequested\": 1,\n  \"hospitalName\": \"Sample Hospital\",\n  \"hospitalAddress\": \"Sample address\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/user/requests" }
+        },
+        {
+          "name": "List my requests",
+          "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/user/requests" }
+        },
+        {
+          "name": "Upload authorization document (select file in Postman)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('document uploaded', () => pm.response.to.have.status(200));", "let body = {}; try { body = pm.response.json() || {}; } catch (e) { console.warn('Upload response was not JSON:', pm.response.text()); }", "if (pm.response.code === 200 && body.id) { pm.collectionVariables.set('documentId', body.id); } else { console.warn('No document ID saved. Check the HTTP status and response body.'); }"] } }],
+          "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] }, "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "" }] }, "url": "{{baseUrl}}/api/user/requests/{{requestId}}/documents" }
+        },
+        {
+          "name": "Get my document metadata",
+          "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/user/requests/{{requestId}}/documents" }
+        },
+        {
+          "name": "Ask the assistant",
+          "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"message\": \"What information should I enter on a blood request?\",\n  \"mode\": \"REQUEST_FORM\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/user/assistant/chat" }
+        }
+      ]
+    },
+    {
+      "name": "Admin review and donor follow-up",
+      "item": [
+        {
+          "name": "Admin login",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('admin login succeeded', () => pm.response.to.have.status(200));", "let body = {}; try { body = pm.response.json() || {}; } catch (e) { console.warn('Admin login response was not JSON:', pm.response.text()); }", "if (pm.response.code === 200 && body.accessToken) { pm.collectionVariables.set('adminToken', body.accessToken); } else { console.warn('No adminToken saved. Check the HTTP status and response body.'); }"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"ReplaceWithYourAdminPassword123!\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/admin/login" }
+        },
+        { "name": "List requests (admin)", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/admin/requests" } },
+        { "name": "Move request to review", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"UNDER_REVIEW\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/admin/requests/{{requestId}}/status" } },
+        { "name": "List request documents", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/admin/requests/{{requestId}}/documents" } },
+        { "name": "Review document", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"ACCEPTED\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/admin/requests/documents/{{documentId}}/review" } },
+        { "name": "Record donor outreach", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"donorProfileId\": {{donorProfileId}},\n  \"contacted\": true,\n  \"screened\": false,\n  \"donationCompleted\": false,\n  \"notes\": \"Test follow-up only\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/admin/requests/{{requestId}}/donor-outreach" } }
+      ]
+    }
+  ]
+}

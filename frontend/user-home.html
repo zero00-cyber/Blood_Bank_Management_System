@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#a51f35">
+  <title>Your Saksham home</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/saksham.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/api.js" defer></script>
+  <script src="js/user-home.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="user-home.html"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a>
+    <nav class="header-actions"><span id="session-label" class="session-label"></span><a class="button button-outline" href="user.html">My dashboard</a><a class="button button-outline" href="donor-status.html">Update availability</a><a class="button button-primary" href="request.html">Find blood</a><button id="logout-button" class="button button-quiet" type="button">Sign out</button></nav>
+  </header>
+  <main class="shell wide-shell">
+    <div id="notice" class="notice hidden" role="status"></div>
+    <section class="page-intro dashboard-intro"><p class="eyebrow">YOUR COMMUNITY HOME</p><h1>Welcome, <span id="welcome-name">there</span></h1><p class="muted">See community updates and requests that may match your blood group.</p></section>
+    <section class="updates-grid">
+      <article class="card">
+        <div class="section-heading"><div><p class="eyebrow">YOU MAY BE ABLE TO HELP</p><h2>Requests matching your type</h2></div><button id="refresh-home" class="button button-quiet" type="button">Refresh</button></div>
+        <p class="muted small">Notices show hospital details only. Patient information stays private. Contact the blood bank through the listed hospital if you can help.</p>
+        <div id="matching-requests" class="list-empty">Loading requests…</div>
+      </article>
+      <article class="card">
+        <div class="section-heading"><div><p class="eyebrow">COMMUNITY UPDATES</p><h2>Blood awareness</h2></div></div>
+        <div class="news-list">
+          <article class="news-item"><span class="news-tag">CAMP UPDATES</span><h3>Community donation camps</h3><p>Camp dates and locations will appear here when posted by the blood bank team.</p><span class="news-date">No camp notices posted yet</span></article>
+          <article class="news-item"><span class="news-tag news-tag-soft">DONOR APPRECIATION</span><h3>Every confirmed donation counts</h3><p>Your dashboard celebrates donation milestones after a blood bank staff member confirms a completed donation.</p><a class="text-link" href="user.html">View my donation journey →</a></article>
+          <article class="news-item"><span class="news-tag news-tag-soft">AWARENESS</span><h3>Donation eligibility is checked in person</h3><p>Your profile lets the bank know if you may be contacted. A qualified professional makes the final screening decision.</p><span class="news-date">Before each donation</span></article>
+        </div>
+      </article>
+    </section>
+    <footer><span>Saksham Blood Bank System</span><span>Bank staff confirm eligibility, compatibility, and donation requests.</span></footer>
+  </main>
+</body>
+</html>
