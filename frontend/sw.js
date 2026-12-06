@@ -1,4 +1,4 @@
-const CACHE_NAME = "saksham-shell-v3";
+const CACHE_NAME = "saksham-shell-v17";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -9,6 +9,12 @@ const APP_FILES = [
   "./user.html",
   "./donor-status.html",
   "./request.html",
+  "./admin.html",
+  "./admin-requests.html",
+  "./admin-inventory.html",
+  "./admin-donors.html",
+  "./admin-camps.html",
+  "./admin-employees.html",
   "./css/app.css",
   "./js/api.js",
   "./js/index.js",
@@ -19,6 +25,10 @@ const APP_FILES = [
   "./js/donor-status.js",
   "./js/user.js",
   "./js/request.js",
+  "./js/admin.js",
+  "./js/community.js",
+  "./js/admin-camps.js",
+  "./js/admin-employees.js",
   "./js/assistant.js",
   "./manifest.webmanifest",
   "./icons/saksham.svg",

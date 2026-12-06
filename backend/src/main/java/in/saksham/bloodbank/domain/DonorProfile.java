@@ -10,6 +10,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
 
 @Entity
 @Table(name = "donor_profiles")
@@ -31,6 +32,10 @@ public class DonorProfile extends BaseEntity {
 
     private LocalDate lastDonationDate;
 
+    @Min(0)
+    @Column(name = "bank_donation_count", nullable = false, columnDefinition = "int not null default 0")
+    private int bankDonationCount;
+
     protected DonorProfile() {
     }
 
@@ -43,8 +48,10 @@ public class DonorProfile extends BaseEntity {
     public BloodGroup getBloodGroup() { return bloodGroup; }
     public DonorAvailability getAvailability() { return availability; }
     public LocalDate getLastDonationDate() { return lastDonationDate; }
+    public int getBankDonationCount() { return bankDonationCount; }
 
     public void setBloodGroup(BloodGroup bloodGroup) { this.bloodGroup = bloodGroup; }
     public void setAvailability(DonorAvailability availability) { this.availability = availability; }
     public void setLastDonationDate(LocalDate lastDonationDate) { this.lastDonationDate = lastDonationDate; }
+    public void setBankDonationCount(int bankDonationCount) { this.bankDonationCount = bankDonationCount; }
 }

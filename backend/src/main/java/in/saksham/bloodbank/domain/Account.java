@@ -28,6 +28,9 @@ public class Account extends BaseEntity {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    @Column(name = "admin_manager", nullable = false, columnDefinition = "boolean not null default false")
+    private boolean adminManager;
+
     protected Account() {
     }
 
@@ -41,9 +44,11 @@ public class Account extends BaseEntity {
     public String getPasswordHash() { return passwordHash; }
     public AccountRole getRole() { return role; }
     public boolean isEnabled() { return enabled; }
+    public boolean isAdminManager() { return adminManager; }
 
     public void setEmail(String email) { this.email = email; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public void setRole(AccountRole role) { this.role = role; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public void setAdminManager(boolean adminManager) { this.adminManager = adminManager; }
 }

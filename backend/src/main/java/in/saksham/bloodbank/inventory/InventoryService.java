@@ -14,6 +14,8 @@ import in.saksham.bloodbank.repository.InventoryItemRepository;
 import in.saksham.bloodbank.repository.ComponentInventoryItemRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class InventoryService {
@@ -57,23 +59,38 @@ public class InventoryService {
         return toResponse(componentInventoryRepository.save(item));
     }
 
+    @Transactional
+    public InventoryResponse addReceivedUnits(BloodGroup bloodGroup, BloodComponent component, int unitsAdded) {
+        int current = availableUnits(bloodGroup, component);
+        if (current > 100000 - unitsAdded) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The resulting stock cannot exceed 100,000 units.");
+        }
+        return updateInventory(bloodGroup, component, current + unitsAdded);
+    }
+
     @Transactional(readOnly = true)
     public AvailabilityResponse checkAvailability(BloodGroup bloodGroup, BloodComponent component, int unitsRequested) {
         int unitsAvailable = availableUnits(bloodGroup, component);
         if (unitsAvailable >= unitsRequested) {
-            return new AvailabilityResponse(bloodGroup, component, unitsRequested, AvailabilityResult.IN_STOCK,
+            return new AvailabilityResponse(bloodGroup, component, unitsRequested, unitsAvailable, AvailabilityResult.IN_STOCK,
                     true, false, false, List.of());
         }
 
         boolean donorsAvailable = component == BloodComponent.WHOLE_BLOOD
                 && donorProfileRepository.countByBloodGroupAndAvailability(bloodGroup, DonorAvailability.AVAILABLE) > 0;
         if (donorsAvailable) {
-            return new AvailabilityResponse(bloodGroup, component, unitsRequested,
+            return new AvailabilityResponse(bloodGroup, component, unitsRequested, unitsAvailable,
                     AvailabilityResult.POTENTIAL_DONORS_AVAILABLE, false, true, false, List.of());
         }
 
-        return new AvailabilityResponse(bloodGroup, component, unitsRequested,
+        return new AvailabilityResponse(bloodGroup, component, unitsRequested, unitsAvailable,
                 AvailabilityResult.ALTERNATIVE_BANKS_AVAILABLE, false, false, true, SAMPLE_ALTERNATIVES);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasPotentialDonor(BloodGroup bloodGroup, BloodComponent component) {
+        return component == BloodComponent.WHOLE_BLOOD
+                && donorProfileRepository.countByBloodGroupAndAvailability(bloodGroup, DonorAvailability.AVAILABLE) > 0;
     }
 
     @Transactional(readOnly = true)

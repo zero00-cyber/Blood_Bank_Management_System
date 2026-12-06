@@ -1,14 +1,20 @@
 const api = window.SakshamApi;
 
-function renderMilestone(count) {
+function renderMilestone(count, name) {
   const target = document.querySelector("#milestone-message");
-  const milestone = [50, 25].find((value) => count >= value);
+  const tiers = [75, 50, 25];
+  const milestone = tiers.find((value) => count >= value);
   if (milestone) {
-    target.innerHTML = `Thank you for reaching <strong>${milestone} recorded donations</strong>. Your generosity is extraordinary.`;
+    target.classList.remove("milestone-tier-25", "milestone-tier-50", "milestone-tier-75");
+    target.classList.add("milestone-achieved");
+    target.classList.add(`milestone-tier-${milestone}`);
+    const rank = milestone === 75 ? "PLATINUM HONOREE" : milestone === 50 ? "GOLD HONOREE" : "BRONZE HONOREE";
+    target.innerHTML = `<div class="milestone-achievement"><div class="milestone-achievement-count">${milestone}</div><div class="milestone-achievement-copy"><span class="milestone-showcase-tag">${rank} · BANK DONATION MILESTONE</span><strong>${api.escapeHtml(name)}</strong><p>Congratulations on completing your ${milestone}th donation with Saksham. Your generosity inspires others.</p></div></div>`;
     return;
   }
-  const next = count < 25 ? 25 : 50;
-  target.textContent = count > 0
+  target.classList.remove("milestone-achieved", "milestone-tier-25", "milestone-tier-50", "milestone-tier-75");
+  const next = [25, 50, 75].find((value) => count < value);
+  target.textContent = count > 0 && next
     ? `Thank you for every donation. ${next - count} more recorded donation${next - count === 1 ? "" : "s"} to your ${next}-donation milestone.`
     : "Every donation matters. Your bank will update your history after a donation is confirmed.";
 }
@@ -24,7 +30,7 @@ async function loadDashboard() {
     document.querySelector("#profile-initials").textContent = data.fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
     document.querySelector("#donation-count").textContent = data.donationCount;
     document.querySelector("#last-donation").textContent = data.lastDonationDate ? new Date(`${data.lastDonationDate}T00:00:00`).toLocaleDateString() : "No donation recorded yet";
-    renderMilestone(data.donationCount);
+    renderMilestone(data.donationCount, data.fullName);
 
     const title = document.querySelector("#eligibility-title");
     const copy = document.querySelector("#eligibility-copy");

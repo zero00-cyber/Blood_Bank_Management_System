@@ -29,11 +29,7 @@ public class BloodRequestController {
     public BloodRequestResponse createWithDocument(@AuthenticationPrincipal Jwt jwt,
                                                    @Valid @RequestPart("request") BloodRequestCreateRequest input,
                                                    @RequestPart("file") MultipartFile file) {
-        Long accountId = accountId(jwt);
-        documents.validateUpload(file);
-        BloodRequestResponse created = service.create(accountId, input);
-        documents.upload(accountId, created.id(), file);
-        return created;
+        return documents.createRequestWithDocument(accountId(jwt), input, file);
     }
 
     @GetMapping

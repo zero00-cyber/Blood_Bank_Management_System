@@ -14,6 +14,7 @@ import in.saksham.bloodbank.inventory.InventoryService;
 import in.saksham.bloodbank.requests.dto.AdminBloodRequestResponse;
 import in.saksham.bloodbank.requests.dto.BloodRequestCreateRequest;
 import in.saksham.bloodbank.requests.dto.BloodRequestResponse;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,27 +26,31 @@ public class BloodRequestService {
     private final UserProfileRepository profiles;
     private final BloodRequestRepository requests;
     private final InventoryService inventory;
+    private final ApplicationEventPublisher events;
 
     public BloodRequestService(AccountRepository accounts, UserProfileRepository profiles, BloodRequestRepository requests,
-                               InventoryService inventory) {
+                               InventoryService inventory, ApplicationEventPublisher events) {
         this.accounts = accounts;
         this.profiles = profiles;
         this.requests = requests;
         this.inventory = inventory;
+        this.events = events;
     }
 
     @Transactional
     public BloodRequestResponse create(Long accountId, BloodRequestCreateRequest input) {
         int available = inventory.availableUnits(input.bloodGroup(), input.component());
-        if (available >= input.unitsRequested()) {
+        if (available == 0 && !inventory.hasPotentialDonor(input.bloodGroup(), input.component())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "The selected component is currently in stock. Please contact the blood bank instead of submitting a request.");
+                    "This blood type is not currently available in inventory and there are no potential donors to contact.");
         }
         UserProfile requester = profiles.findByAccountId(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User profile was not found."));
         BloodRequest request = new BloodRequest(requester, input.bloodGroup(), input.component(), input.unitsRequested(),
                 input.hospitalName().trim(), "");
-        return toResponse(requests.save(request));
+        BloodRequest saved = requests.save(request);
+        publishEmailEvent(saved, true);
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -68,7 +73,9 @@ public class BloodRequestService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Request status cannot move from " + request.getStatus() + " to " + next + ".");
         }
+        boolean changed = request.getStatus() != next;
         request.setStatus(next);
+        if (changed) publishEmailEvent(request, false);
         return toAdminResponse(request);
     }
 
@@ -90,5 +97,12 @@ public class BloodRequestService {
         return new AdminBloodRequestResponse(r.getId(), p.getFullName(), p.getAccount().getEmail(), p.getPhone(),
                 r.getBloodGroup(), r.getComponent(), r.getUnitsRequested(), r.getHospitalName(), r.getHospitalAddress(),
                 r.getStatus(), r.getCreatedAt());
+    }
+
+    private void publishEmailEvent(BloodRequest request, boolean newlySubmitted) {
+        UserProfile requester = request.getRequester();
+        events.publishEvent(new BloodRequestNotificationEvent(request.getId(), requester.getFullName(),
+                requester.getAccount().getEmail(), request.getBloodGroup(), request.getComponent(),
+                request.getUnitsRequested(), request.getHospitalName(), request.getStatus(), newlySubmitted));
     }
 }

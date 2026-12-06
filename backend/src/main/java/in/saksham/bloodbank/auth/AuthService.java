@@ -25,17 +25,20 @@ public class AuthService {
     private final DonorProfileRepository donorProfileRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final AdminEmailPolicy adminEmailPolicy;
 
     public AuthService(AccountRepository accountRepository,
                        UserProfileRepository userProfileRepository,
                        DonorProfileRepository donorProfileRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtTokenService jwtTokenService) {
+                       JwtTokenService jwtTokenService,
+                       AdminEmailPolicy adminEmailPolicy) {
         this.accountRepository = accountRepository;
         this.userProfileRepository = userProfileRepository;
         this.donorProfileRepository = donorProfileRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.adminEmailPolicy = adminEmailPolicy;
     }
 
     @Transactional
@@ -60,20 +63,11 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
-    public AuthResponse loginUser(LoginRequest request) {
-        return authenticate(request, AccountRole.USER);
-    }
-
-    @Transactional(readOnly = true)
-    public AuthResponse loginAdmin(LoginRequest request) {
-        return authenticate(request, AccountRole.ADMIN);
-    }
-
-    private AuthResponse authenticate(LoginRequest request, AccountRole expectedRole) {
+    public AuthResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
         Account account = accountRepository.findByEmailIgnoreCase(email)
                 .filter(Account::isEnabled)
-                .filter(candidate -> candidate.getRole() == expectedRole)
+                .filter(candidate -> candidate.getRole() != AccountRole.ADMIN || adminEmailPolicy.allows(email))
                 .filter(candidate -> passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email or password is incorrect."));
         return createResponse(account);
@@ -82,7 +76,7 @@ public class AuthService {
     private AuthResponse createResponse(Account account) {
         JwtTokenService.TokenDetails token = jwtTokenService.createToken(account);
         long expiresIn = Math.max(0, token.expiresAt().getEpochSecond() - java.time.Instant.now().getEpochSecond());
-        return new AuthResponse(token.value(), "Bearer", expiresIn, account.getRole().name(), account.getEmail());
+        return new AuthResponse(token.value(), "Bearer", expiresIn, account.getRole().name(), account.getEmail(), account.isAdminManager());
     }
 
     private String normalizeEmail(String email) {

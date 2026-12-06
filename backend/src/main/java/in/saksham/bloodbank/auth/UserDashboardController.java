@@ -74,7 +74,8 @@ public class UserDashboardController {
         return new DashboardResponse(profile.getFullName(), profile.getAccount().getEmail(), profile.getPhone(),
                 profile.getUserType().name(), profile.getGender() == null ? null : profile.getGender().name(),
                 donor.getBloodGroup(), donor.getAvailability().name(),
-                outreach.countByDonor_IdAndDonationCompletedTrue(donor.getId()), donor.getLastDonationDate(), matches);
+                Math.max((long) donor.getBankDonationCount(), outreach.countByDonor_IdAndDonationCompletedTrue(donor.getId())),
+                donor.getLastDonationDate(), matches);
     }
 
     public record DashboardResponse(String fullName, String email, String phone, String userType, String gender,

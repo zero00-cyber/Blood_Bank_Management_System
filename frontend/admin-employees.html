@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#a51f35">
+  <meta name="description" content="Manage Saksham staff access."><title>Employees · Saksham Admin</title>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/saksham.svg" type="image/svg+xml"><link rel="stylesheet" href="css/app.css">
+  <script src="js/api.js" defer></script><script src="js/admin-employees.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="index.html" aria-label="Saksham home"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a><div class="header-actions"><span id="session-label" class="session-label"></span><button id="logout-button" class="button button-quiet" type="button">Sign out</button></div></header>
+  <main class="shell auth-shell admin-shell">
+    <div id="notice" class="notice hidden" role="status"></div>
+    <section class="page-intro admin-intro"><p class="eyebrow">PRIMARY ADMINISTRATOR</p><h1>Employee access</h1><p class="muted">Create staff login accounts. Confirm your administrator password each time. Employee accounts cannot create other employees.</p></section>
+    <nav class="page-nav admin-nav" aria-label="Admin pages"><a href="admin.html">Overview</a><a href="admin-requests.html">Requests</a><a href="admin-inventory.html">Inventory</a><a href="admin-donors.html">Donors</a><a href="admin-camps.html">Camps &amp; updates</a><a class="active" data-manager-only href="admin-employees.html" aria-current="page">Employees</a></nav>
+    <section class="card admin-panel"><div class="section-heading"><div><p class="eyebrow">ADD STAFF</p><h2>Create employee login</h2></div></div>
+      <form id="employee-form" class="stack-form"><label>Employee email<input name="email" type="email" autocomplete="off" pattern=".+@saksham\.ac\.in" placeholder="employee@saksham.ac.in" required></label><label>Temporary password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required><span class="muted small">Use at least 12 characters and share it with the employee securely.</span></label><label>Your primary admin password<input name="primaryAdminPassword" type="password" autocomplete="current-password" required></label><button class="button button-primary" type="submit">Add employee</button></form>
+    </section>
+    <section class="card admin-panel page-section"><div class="section-heading"><div><p class="eyebrow">ACCESS LIST</p><h2>Administrator accounts</h2></div><button id="refresh-employees" class="button button-quiet" type="button">Refresh</button></div><div id="employee-list" class="data-list list-empty">Loading employee accounts…</div></section>
+    <dialog id="employee-remove-dialog" class="stock-dialog"><form id="employee-remove-form" class="stack-form"><div><p class="eyebrow">REMOVE STAFF ACCESS</p><h2>Confirm employee removal</h2></div><p id="employee-remove-name" class="muted"></p><label>Primary admin password<input name="primaryAdminPassword" type="password" autocomplete="current-password" required></label><div class="stock-dialog-actions"><button id="cancel-employee-remove" class="button button-quiet" type="button">Cancel</button><button class="button button-primary" type="submit">Remove access</button></div></form></dialog>
+    <footer><span>Saksham Blood Bank System</span><span>Only the primary administrator can add staff.</span></footer>
+  </main>
+</body>
+</html>

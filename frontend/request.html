@@ -9,10 +9,9 @@
   <header class="topbar"><a class="brand" href="user-home.html"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a><nav class="header-actions"><a class="button button-outline" href="user-home.html">Community home</a><a class="button button-outline" href="user.html">My dashboard</a><span id="session-label" class="session-label"></span><button id="logout-button" class="button button-quiet" type="button">Sign out</button></nav></header>
   <main class="shell wide-shell">
     <div id="notice" class="notice hidden" role="status"></div>
-    <section class="page-intro"><p class="eyebrow">BLOOD SUPPORT</p><h1>Request a blood component</h1><p class="muted">Stock is checked automatically when you submit. A request is sent only when available units cannot meet the need.</p><p class="muted small">Current inventory is demo data maintained by the staff dashboard.</p></section>
+    <section class="page-intro"><p class="eyebrow">BLOOD SUPPORT</p><h1>Request a blood component</h1></section>
     <div class="request-layout">
     <section class="card public-check"><div class="section-heading"><div><p class="eyebrow">CHECK FIRST</p><h2>Blood availability</h2></div></div>
-      <p class="muted">Check the selected component and blood group before making a request.</p>
       <form id="availability-form" class="stack-form">
         <label>Component<select name="component" required></select></label>
         <label>Blood group<select name="bloodGroup" required></select></label>
@@ -20,15 +19,14 @@
         <button class="button button-outline" type="submit">Check availability</button>
       </form>
       <div id="availability-result" class="result hidden" aria-live="polite"></div>
-      <p class="muted small availability-note">Inventory is sample data maintained by staff. Donor availability and compatibility are confirmed by the blood bank.</p>
     </section>
     <section class="card request-form-card"><div class="section-heading"><div><p class="eyebrow">REQUEST SUPPORT</p><h2>Request details</h2></div></div>
-      <form id="request-form" class="stack-form request-form"><label>Component needed<select name="component" required></select></label><label>Blood group needed<select name="bloodGroup" required></select></label><label>Units needed<input name="unitsRequested" type="number" min="1" max="20" value="1" required></label><label>Hospital name<input name="hospitalName" maxlength="160" required></label><label>Hospital authorization or requisition (PDF, PNG, JPEG)<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label><p class="muted small">Hospital details will be confirmed by staff from the attached authorization document. The request and file are submitted together. If stock can meet the need, no request will be sent; contact the blood bank directly.</p><button class="button button-primary" type="submit">Submit request with document</button></form>
+      <form id="request-form" class="stack-form request-form"><label>Component needed<select name="component" required></select></label><label>Blood group needed<select name="bloodGroup" required></select></label><label>Units needed<input name="unitsRequested" type="number" min="1" max="20" value="1" required></label><label>Hospital name<input name="hospitalName" maxlength="160" required></label><label>Hospital authorization or requisition (PDF, PNG, JPEG)<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label><button class="button button-primary" type="submit">Submit request</button></form>
     </section>
     </div>
-    <section class="card assistant-card page-section" data-assistant data-assistant-mode="REQUEST_FORM"></section>
     <section class="card page-section"><div class="section-heading"><div><p class="eyebrow">TRACKING</p><h2>My blood requests</h2></div><button id="refresh-requests" class="button button-quiet" type="button">Refresh</button></div><div id="my-requests" class="list-empty">Loading requests…</div></section>
     <footer><span>Saksham Blood Bank System</span><span>Clinical compatibility is confirmed by qualified blood-bank staff.</span></footer>
   </main>
+  <div class="assistant-dock" data-assistant-dock data-assistant-mode="REQUEST_FORM"></div>
 </body>
 </html>

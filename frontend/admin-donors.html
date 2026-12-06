@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#a51f35">
+  <meta name="description" content="Find donor contacts by blood group."><title>Donor directory · Saksham Admin</title>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/saksham.svg" type="image/svg+xml"><link rel="stylesheet" href="css/app.css">
+  <script src="js/api.js" defer></script><script src="js/admin.js" defer></script>
+</head>
+<body data-admin-page="donors">
+  <header class="topbar"><a class="brand" href="index.html" aria-label="Saksham home"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a><div class="header-actions"><span id="session-label" class="session-label"></span><button id="logout-button" class="button button-quiet" type="button">Sign out</button></div></header>
+  <main class="shell wide-shell admin-shell">
+    <div id="notice" class="notice hidden" role="status"></div>
+    <section class="page-intro admin-intro"><p class="eyebrow">DONOR DIRECTORY</p><h1>Find donors</h1><p class="muted">Contact details are visible to authorized staff only. Availability is a contact preference; staff must screen every donor.</p></section>
+    <nav class="page-nav admin-nav" aria-label="Admin pages"><a href="admin.html">Overview</a><a href="admin-requests.html">Requests</a><a href="admin-inventory.html">Inventory</a><a class="active" href="admin-donors.html" aria-current="page">Donors</a><a href="admin-camps.html">Camps &amp; updates</a><a class="hidden" data-manager-only href="admin-employees.html">Employees</a></nav>
+    <section class="card admin-panel">
+      <div class="section-heading"><div><p class="eyebrow">DONOR SEARCH</p><h2>Search by blood group</h2></div></div>
+      <form id="donor-search-form" class="admin-toolbar donor-search-form"><label>Blood group<select name="bloodGroup" required></select></label><button class="button button-outline" type="submit">Find donors</button></form>
+      <div id="admin-donors" class="admin-card-list list-empty">Choose a blood group to view donor records.</div>
+    </section>
+    <footer><span>Saksham Blood Bank System</span><span>Donor suitability is confirmed by qualified staff.</span></footer>
+  </main>
+</body>
+</html>

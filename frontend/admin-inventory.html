@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#a51f35">
+  <meta name="description" content="Manage blood-component inventory."><title>Inventory · Saksham Admin</title>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/saksham.svg" type="image/svg+xml"><link rel="stylesheet" href="css/app.css">
+  <script src="js/api.js" defer></script><script src="js/admin.js" defer></script>
+</head>
+<body data-admin-page="inventory">
+  <header class="topbar"><a class="brand" href="index.html" aria-label="Saksham home"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a><div class="header-actions"><span id="session-label" class="session-label"></span><button id="logout-button" class="button button-quiet" type="button">Sign out</button></div></header>
+  <main class="shell wide-shell admin-shell">
+    <div id="notice" class="notice hidden" role="status"></div>
+    <section class="page-intro admin-intro"><p class="eyebrow">BLOOD STOCK</p><h1>Inventory</h1><p class="muted">View and update units for whole blood, red cells, plasma, platelets, and cryoprecipitate.</p></section>
+    <nav class="page-nav admin-nav" aria-label="Admin pages"><a href="admin.html">Overview</a><a href="admin-requests.html">Requests</a><a class="active" href="admin-inventory.html" aria-current="page">Inventory</a><a href="admin-donors.html">Donors</a><a href="admin-camps.html">Camps &amp; updates</a><a class="hidden" data-manager-only href="admin-employees.html">Employees</a></nav>
+    <section class="card admin-panel">
+      <div class="section-heading"><div><p class="eyebrow">CURRENT STOCK</p><h2>Blood-component inventory</h2></div><button id="refresh-inventory" class="button button-quiet" type="button">Refresh</button></div>
+      <div id="inventory-component-tabs" class="inventory-tabs" role="group" aria-label="Filter inventory by component">
+        <button class="inventory-tab active" type="button" aria-pressed="true" data-component="WHOLE_BLOOD">Whole Blood</button>
+        <button class="inventory-tab" type="button" aria-pressed="false" data-component="RED_CELLS">Red Cells</button>
+        <button class="inventory-tab" type="button" aria-pressed="false" data-component="PLASMA">Plasma</button>
+        <button class="inventory-tab" type="button" aria-pressed="false" data-component="PLATELETS">Platelets</button>
+        <button class="inventory-tab" type="button" aria-pressed="false" data-component="CRYOPRECIPITATE">Cryoprecipitate</button>
+      </div>
+      <div id="inventory-list" class="inventory-grid list-empty">Loading inventory…</div>
+      <dialog id="receive-stock-dialog" class="stock-dialog">
+        <form id="receive-stock-form" class="stack-form">
+          <div><p class="eyebrow">ADD RECEIVED STOCK</p><h2 id="receive-stock-title">Update stock</h2></div>
+          <p class="muted">Current stock: <strong id="receive-current-units">0</strong> units</p>
+          <input type="hidden" name="component"><input type="hidden" name="bloodGroup">
+          <label>How many new units arrived?<input name="unitsAdded" type="number" min="1" max="100000" required placeholder="Enter new units"></label>
+          <div class="stock-dialog-actions"><button id="cancel-receive-stock" class="button button-quiet" type="button">Cancel</button><button class="button button-primary" type="submit">Add units</button></div>
+        </form>
+      </dialog>
+    </section>
+    <footer><span>Saksham Blood Bank System</span><span>Inventory changes affect public availability checks.</span></footer>
+  </main>
+</body>
+</html>

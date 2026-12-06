@@ -48,11 +48,15 @@ public class DonorOutreachService {
         if (input.donationCompleted() && (!input.contacted() || !input.screened())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Record donor contact and screening before confirming a donation.");
         }
+        if (input.donationCompleted() && outreach.existsByBloodRequest_IdAndDonor_IdAndDonationCompletedTrue(requestId, donor.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This donor's completed donation is already recorded for this request.");
+        }
         DonorOutreach saved = outreach.save(new DonorOutreach(request, donor, input.contacted(), input.screened(),
                 input.donationCompleted(), input.notes() == null ? null : input.notes().trim()));
         if (input.donationCompleted()) {
             donor.setLastDonationDate(LocalDate.now());
             donor.setAvailability(in.saksham.bloodbank.domain.DonorAvailability.RECENTLY_DONATED);
+            donor.setBankDonationCount(donor.getBankDonationCount() + 1);
             donors.save(donor);
         }
         return toResponse(saved);

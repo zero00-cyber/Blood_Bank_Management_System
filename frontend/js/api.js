@@ -3,6 +3,7 @@
   const tokenKey = "saksham.accessToken";
   const roleKey = "saksham.accountType";
   const emailKey = "saksham.email";
+  const managerKey = "saksham.adminManager";
   const bloodGroups = [
     "A_POSITIVE",
     "A_NEGATIVE",
@@ -23,16 +24,22 @@
     return sessionStorage.getItem(roleKey) || "";
   }
 
-  function saveSession(data, fallbackRole) {
+  function saveSession(data, fallbackRole = "USER") {
     sessionStorage.setItem(tokenKey, data.accessToken);
     sessionStorage.setItem(roleKey, data.accountType || fallbackRole);
     sessionStorage.setItem(emailKey, data.email || "");
+    sessionStorage.setItem(managerKey, String(Boolean(data.adminManager)));
+  }
+
+  function isAdminManager() {
+    return sessionStorage.getItem(managerKey) === "true";
   }
 
   function clearSession() {
     sessionStorage.removeItem(tokenKey);
     sessionStorage.removeItem(roleKey);
     sessionStorage.removeItem(emailKey);
+    sessionStorage.removeItem(managerKey);
     window.location.href = pageUrl("index.html");
   }
 
@@ -56,12 +63,41 @@
     }
 
     if (!response.ok) {
+      if (response.status === 401 && token) {
+        clearSession();
+      }
       const message = typeof data === "string"
         ? data
         : data?.detail || data?.message || data?.error || `Request failed (${response.status})`;
       throw new Error(message);
     }
     return data;
+  }
+
+  async function download(path) {
+    const headers = new Headers();
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(`${apiBase}${path}`, { headers });
+    if (!response.ok) {
+      const raw = await response.text();
+      let data = raw;
+      try { data = JSON.parse(raw); } catch { /* Keep the server response text. */ }
+      const message = typeof data === "string"
+        ? data
+        : data?.detail || data?.message || data?.error || `Download failed (${response.status})`;
+      throw new Error(message);
+    }
+
+    const filename = response.headers.get("Content-Disposition")?.match(/filename="?([^";]+)"?/i)?.[1] || "request-document";
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function fillBloodGroups() {
@@ -129,6 +165,7 @@
     }
     const label = document.querySelector("#session-label");
     if (label) label.textContent = `${pretty(getRole())} · ${sessionStorage.getItem(emailKey) || ""}`;
+    document.querySelectorAll("[data-manager-only]").forEach((element) => element.classList.toggle("hidden", !isAdminManager()));
     document.querySelector("#logout-button")?.addEventListener("click", clearSession);
     fillBloodGroups();
     return true;
@@ -136,11 +173,13 @@
 
   window.SakshamApi = {
     clearSession,
+    download,
     escapeHtml,
     fillBloodGroups,
     fillBloodComponents,
     formObject,
     getRole,
+    isAdminManager,
     getToken,
     pretty,
     pageUrl,

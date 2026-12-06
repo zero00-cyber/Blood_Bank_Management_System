@@ -6,10 +6,12 @@ import in.saksham.bloodbank.domain.BloodGroup;
 import in.saksham.bloodbank.domain.BloodComponent;
 import in.saksham.bloodbank.inventory.dto.InventoryResponse;
 import in.saksham.bloodbank.inventory.dto.InventoryUpdateRequest;
+import in.saksham.bloodbank.inventory.dto.InventoryUnitsReceivedRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,5 +42,12 @@ public class AdminInventoryController {
                                                        @PathVariable BloodGroup bloodGroup,
                                                        @Valid @RequestBody InventoryUpdateRequest request) {
         return inventoryService.updateInventory(bloodGroup, component, request.unitsAvailable());
+    }
+
+    @PostMapping("/component/{component}/{bloodGroup}/receive")
+    public InventoryResponse receiveComponentStock(@PathVariable BloodComponent component,
+                                                    @PathVariable BloodGroup bloodGroup,
+                                                    @Valid @RequestBody InventoryUnitsReceivedRequest request) {
+        return inventoryService.addReceivedUnits(bloodGroup, component, request.unitsAdded());
     }
 }

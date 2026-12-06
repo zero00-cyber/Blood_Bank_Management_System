@@ -27,13 +27,8 @@ public class AuthController {
         return authService.registerUser(request);
     }
 
-    @PostMapping("/user/login")
-    public AuthResponse loginUser(@Valid @RequestBody LoginRequest request) {
-        return authService.loginUser(request);
-    }
-
-    @PostMapping("/admin/login")
-    public AuthResponse loginAdmin(@Valid @RequestBody LoginRequest request) {
-        return authService.loginAdmin(request);
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 }

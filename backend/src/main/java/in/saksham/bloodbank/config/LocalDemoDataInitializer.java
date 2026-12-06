@@ -4,29 +4,30 @@ import java.util.EnumMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
 
 import in.saksham.bloodbank.domain.Account;
 import in.saksham.bloodbank.domain.AccountRole;
 import in.saksham.bloodbank.domain.BloodGroup;
 import in.saksham.bloodbank.domain.BloodComponent;
 import in.saksham.bloodbank.domain.ComponentInventoryItem;
-import in.saksham.bloodbank.domain.BloodRequest;
 import in.saksham.bloodbank.domain.DonorAvailability;
 import in.saksham.bloodbank.domain.DemoScenarioFlag;
 import in.saksham.bloodbank.domain.DonorProfile;
 import in.saksham.bloodbank.domain.InventoryItem;
-import in.saksham.bloodbank.domain.RequestStatus;
 import in.saksham.bloodbank.domain.UserProfile;
 import in.saksham.bloodbank.domain.UserType;
 import in.saksham.bloodbank.repository.AccountRepository;
-import in.saksham.bloodbank.repository.BloodRequestRepository;
 import in.saksham.bloodbank.repository.DonorProfileRepository;
+import in.saksham.bloodbank.repository.DonorOutreachRepository;
 import in.saksham.bloodbank.repository.InventoryItemRepository;
 import in.saksham.bloodbank.repository.ComponentInventoryItemRepository;
 import in.saksham.bloodbank.repository.DemoScenarioFlagRepository;
 import in.saksham.bloodbank.repository.UserProfileRepository;
+import in.saksham.bloodbank.auth.AdminEmailPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -39,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("local")
 public class LocalDemoDataInitializer implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(LocalDemoDataInitializer.class);
+    private static final String DEMO_ADMIN_EMAIL = "hr@saksham.ac.in";
+    private static final String DEMO_ADMIN_PASSWORD = "SakshamDemoAdmin2026!";
     private static final String DONOR_PASSWORD = "DemoDonor2026!";
     private static final String PATIENT_PASSWORD = "DemoPatient2026!";
     private static final Map<BloodGroup, Integer> INVENTORY = inventoryCounts();
@@ -59,38 +62,84 @@ public class LocalDemoDataInitializer implements ApplicationRunner {
     private final AccountRepository accountRepository;
     private final UserProfileRepository userProfileRepository;
     private final DonorProfileRepository donorProfileRepository;
+    private final DonorOutreachRepository donorOutreachRepository;
     private final InventoryItemRepository inventoryItemRepository;
     private final ComponentInventoryItemRepository componentInventoryRepository;
     private final DemoScenarioFlagRepository scenarioFlags;
-    private final BloodRequestRepository bloodRequestRepository;
     private final PasswordEncoder passwordEncoder;
+    private final String configuredAdminEmail;
+    private final AdminEmailPolicy adminEmailPolicy;
 
     public LocalDemoDataInitializer(AccountRepository accountRepository,
                                     UserProfileRepository userProfileRepository,
                                     DonorProfileRepository donorProfileRepository,
+                                    DonorOutreachRepository donorOutreachRepository,
                                     InventoryItemRepository inventoryItemRepository,
                                     ComponentInventoryItemRepository componentInventoryRepository,
                                     DemoScenarioFlagRepository scenarioFlags,
-                                    BloodRequestRepository bloodRequestRepository,
-                                    PasswordEncoder passwordEncoder) {
+                                    PasswordEncoder passwordEncoder,
+                                    @Value("${app.admin.initial-email:}") String configuredAdminEmail,
+                                    AdminEmailPolicy adminEmailPolicy) {
         this.accountRepository = accountRepository;
         this.userProfileRepository = userProfileRepository;
         this.donorProfileRepository = donorProfileRepository;
+        this.donorOutreachRepository = donorOutreachRepository;
         this.inventoryItemRepository = inventoryItemRepository;
         this.componentInventoryRepository = componentInventoryRepository;
         this.scenarioFlags = scenarioFlags;
-        this.bloodRequestRepository = bloodRequestRepository;
         this.passwordEncoder = passwordEncoder;
+        this.configuredAdminEmail = configuredAdminEmail == null ? "" : configuredAdminEmail.trim().toLowerCase(java.util.Locale.ROOT);
+        this.adminEmailPolicy = adminEmailPolicy;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        seedDemoAdmin();
         seedInventory();
         seedDonors();
-        seedPatientsAndRequests();
+        seedBankDonationDemoMilestones();
+        seedPatients();
         applyEmptyStockDemoScenarioOnce();
+        enforceSingleAdminManager();
         log.info("Local demo data is ready: sample donors, patients, and inventory are available.");
+    }
+
+    private void seedDemoAdmin() {
+        if (!configuredAdminEmail.isBlank()) return;
+        var existing = accountRepository.findByEmailIgnoreCase(DEMO_ADMIN_EMAIL);
+        if (existing.isPresent()) {
+            if (existing.get().getRole() != AccountRole.ADMIN) {
+                throw new IllegalStateException("The local demo admin email is already assigned to a non-admin account.");
+            }
+            if (!existing.get().isAdminManager()) {
+                existing.get().setAdminManager(true);
+                accountRepository.save(existing.get());
+            }
+            return;
+        }
+        Account admin = new Account(DEMO_ADMIN_EMAIL, passwordEncoder.encode(DEMO_ADMIN_PASSWORD), AccountRole.ADMIN);
+        admin.setAdminManager(true);
+        accountRepository.save(admin);
+        log.info("Created local demo administrator account {}.", DEMO_ADMIN_EMAIL);
+    }
+
+    private void enforceSingleAdminManager() {
+        String managerEmail = configuredAdminEmail.isBlank() ? DEMO_ADMIN_EMAIL : configuredAdminEmail;
+        for (Account admin : accountRepository.findByRoleAndEnabledTrue(AccountRole.ADMIN)) {
+            boolean shouldManageEmployees = admin.getEmail().equalsIgnoreCase(managerEmail);
+            if (!adminEmailPolicy.allows(admin.getEmail())
+                    || (admin.isAdminManager() && !shouldManageEmployees)) {
+                admin.setAdminManager(false);
+                admin.setEnabled(false);
+                accountRepository.save(admin);
+                continue;
+            }
+            if (admin.isAdminManager() != shouldManageEmployees) {
+                admin.setAdminManager(shouldManageEmployees);
+                accountRepository.save(admin);
+            }
+        }
     }
 
     private void seedInventory() {
@@ -120,6 +169,42 @@ public class LocalDemoDataInitializer implements ApplicationRunner {
             donor.setAvailability(seed.availability());
             donorProfileRepository.save(donor);
         }
+    }
+
+    private void seedBankDonationDemoMilestones() {
+        for (DonorProfile donor : donorProfileRepository.findAll()) {
+            long confirmed = donorOutreachRepository.countByDonor_IdAndDonationCompletedTrue(donor.getId());
+            int donationCount = (int) Math.max(donor.getBankDonationCount(), Math.min(confirmed, Integer.MAX_VALUE));
+            String email = donor.getUserProfile().getAccount().getEmail();
+            if (email.startsWith("demo.donor.")) {
+                int sampleCount = 1 + (int) (donor.getId() % 3);
+                donationCount = Math.max(donationCount, sampleCount);
+                if (donor.getLastDonationDate() == null) {
+                    long daysAgo = donor.getAvailability() == DonorAvailability.RECENTLY_DONATED
+                            ? 20L : 120L + donor.getId() % 90L;
+                    donor.setLastDonationDate(LocalDate.now().minusDays(daysAgo));
+                }
+            }
+            donor.setBankDonationCount(donationCount);
+            donorProfileRepository.save(donor);
+        }
+        seedMilestoneDonor("demo.donor.a-positive-1@example.com", 25, "Aarav (Demo Donor)");
+        seedMilestoneDonor("demo.donor.o-positive-1@example.com", 50, "Riya (Demo Donor)");
+        seedMilestoneDonor("demo.donor.b-positive-1@example.com", 75, "Kabir (Demo Donor)");
+    }
+
+    private void seedMilestoneDonor(String email, int milestoneCount, String displayName) {
+        accountRepository.findByEmailIgnoreCase(email)
+                .flatMap(account -> userProfileRepository.findByAccountId(account.getId()))
+                .ifPresent(profile -> {
+                    profile.setFullName(displayName);
+                    userProfileRepository.save(profile);
+                    donorProfileRepository.findByUserProfileId(profile.getId()).ifPresent(donor -> {
+                    donor.setBankDonationCount(Math.max(donor.getBankDonationCount(), milestoneCount));
+                    if (donor.getLastDonationDate() == null) donor.setLastDonationDate(LocalDate.now().minusDays(90));
+                    donorProfileRepository.save(donor);
+                    });
+                });
     }
 
     private void applyEmptyStockDemoScenarioOnce() {
@@ -156,18 +241,9 @@ public class LocalDemoDataInitializer implements ApplicationRunner {
         scenarioFlags.save(new DemoScenarioFlag(scenarioId));
     }
 
-    private void seedPatientsAndRequests() {
-        int patientNumber = 0;
+    private void seedPatients() {
         for (PatientSeed seed : PATIENTS) {
-            patientNumber++;
-            UserProfile patient = findOrCreatePatient(seed.email(), seed.name(), seed.phone());
-            if (!bloodRequestRepository.findByRequesterIdOrderByCreatedAtDesc(patient.getId()).isEmpty()) continue;
-
-            BloodRequest request = new BloodRequest(patient, seed.bloodGroup(), 1 + patientNumber % 3,
-                    "Demo Community Hospital " + (1 + patientNumber % 5),
-                    (10 + patientNumber) + " Sample Road, Demo City");
-            if (patientNumber == 2) request.setStatus(RequestStatus.UNDER_REVIEW);
-            bloodRequestRepository.save(request);
+            findOrCreatePatient(seed.email(), seed.name(), seed.phone());
         }
     }
 

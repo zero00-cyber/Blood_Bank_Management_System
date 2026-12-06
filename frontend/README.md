@@ -12,9 +12,18 @@ The backend serves this folder through `spring.web.resources.static-locations`. 
 
 ## File layout
 
-- `index.html`: public availability lookup, registration, and sign-in.
-- `user.html`: blood requests, document upload, donor profile, and assistant.
-- `admin.html`: inventory and request status management.
+- `index.html`: public awareness home, live blood-bank impact totals, public camp announcements, demo 25th/50th donation milestones, sign-in/sign-up links, and a floating assistant launcher.
+- `user.html`: account and donor dashboard with the personalized floating assistant.
+- `user-home.html`: signed-in community home with personalized assistant access.
+- `request.html`: side-by-side component availability check and blood request form with required authorization upload, and request-form assistant chat. Requests can be submitted when matching inventory has units or a potential donor is available.
+- `admin.html`: administrator overview, shortcuts, and manager-only employee link.
+- `admin-requests.html`: searchable request queue, status workflow, private document download/review, and donor follow-up records.
+- `admin-inventory.html`: component tabs for stock levels by blood group, with a receive-stock dialog that adds new units to the current count.
+- `admin-donors.html`: donor directory filtered by blood group.
+- `admin-camps.html`: create upcoming camp posts with an automatically drafted public announcement.
+- `admin-employees.html`: primary-admin-only employee account management with password re-authentication.
+- `login.html` and `signup.html`: one role-aware login form; public sign-up creates user accounts only.
+- `js/community.js`: public camp notices, sample 25th/50th donation milestones, and live community impact totals.
 - `css/app.css`: shared, formatted styles and responsive layout.
-- `js/api.js`: shared API calls, session handling, and UI helpers.
+- `js/api.js`: shared API calls, authenticated document downloads, session handling, and UI helpers.
 - `js/index.js`, `js/user.js`, `js/admin.js`: page-specific behavior.

@@ -10,6 +10,7 @@ public record AvailabilityResponse(
         BloodGroup bloodGroup,
         BloodComponent component,
         int unitsRequested,
+        int unitsAvailable,
         AvailabilityResult result,
         boolean stockAvailable,
         boolean potentialDonorsAvailable,

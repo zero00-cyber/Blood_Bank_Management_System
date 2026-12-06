@@ -37,6 +37,7 @@ public class JwtTokenService {
                 .expiresAt(expiresAt)
                 .claim("role", account.getRole().name())
                 .claim("accountId", account.getId())
+                .claim("adminManager", account.isAdminManager())
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

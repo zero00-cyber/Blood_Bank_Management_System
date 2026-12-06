@@ -10,6 +10,7 @@
   <link rel="icon" href="icons/saksham.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
   <script src="js/api.js" defer></script>
+  <script src="js/community.js" defer></script>
   <script src="js/index.js" defer></script>
   <script src="js/assistant.js" defer></script>
 </head>
@@ -24,13 +25,26 @@
       <h1>One donation can help save lives.</h1>
       <p class="hero-copy">Blood cannot be manufactured. Donors and blood banks help keep it available for emergencies, treatment, and surgery. Learn how donation works and connect with the Saksham community.</p>
     </section>
+    <section class="page-section" aria-labelledby="impact-heading">
+      <div class="section-heading"><div><p class="eyebrow">OUR COMMUNITY</p><h2 id="impact-heading">Together, we make a difference</h2></div></div>
+      <div class="admin-stats community-stats">
+        <article class="card admin-stat"><span class="eyebrow">CONFIRMED BANK DONATIONS</span><strong id="impact-donations">—</strong><span class="muted">Donations recorded at the blood bank</span></article>
+        <article class="card admin-stat"><span class="eyebrow">UNITS PROVIDED BY THE BANK</span><strong id="impact-units">—</strong><span class="muted">Units from fulfilled blood requests</span></article>
+        <article class="card admin-stat"><span class="eyebrow">MOTIVATED INDIVIDUALS</span><strong id="impact-members">—</strong><span class="muted">Registered Saksham user accounts</span></article>
+      </div>
+    </section>
+    <p class="muted small">Donation activity includes sample history for demo donor accounts.</p>
+    <section class="updates-grid page-section" aria-label="Blood camps and donor milestones">
+      <article class="card"><div class="section-heading"><div><p class="eyebrow">CAMP UPDATES</p><h2>Upcoming blood camps</h2></div></div><div id="public-camps" class="news-list"><p class="muted">Loading camp updates…</p></div></article>
+      <article class="card"><div class="section-heading"><div><p class="eyebrow">DONOR APPRECIATION</p><h2>Donation milestones</h2></div></div><div id="donation-milestones" class="news-list"></div></article>
+    </section>
     <section id="awareness" class="awareness-grid page-section">
       <article class="card awareness-card"><span class="awareness-number">01</span><h2>Who can donate?</h2><p>Eligibility depends on your health, donation history, and current screening. A qualified blood bank professional checks each donor before donation.</p></article>
       <article class="card awareness-card"><span class="awareness-number">02</span><h2>What happens next?</h2><p>Register your blood group, mark whether you can be contacted, and let the blood bank guide you through screening and donation.</p></article>
       <article class="card awareness-card"><span class="awareness-number">03</span><h2>Give safely</h2><p>Use official blood banks and camps. Never rely on a website alone to decide whether blood is suitable or a donor is eligible.</p></article>
     </section>
-    <section class="card assistant-card page-section" data-assistant data-assistant-mode="INFORMATIONAL"></section>
     <footer><span>Saksham Blood Bank System</span><span>Donation eligibility and blood compatibility are confirmed by qualified staff.</span></footer>
   </main>
+  <div class="assistant-dock" data-assistant-dock data-assistant-mode="INFORMATIONAL"></div>
 </body>
 </html>

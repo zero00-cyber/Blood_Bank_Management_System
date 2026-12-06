@@ -12,6 +12,8 @@ import in.saksham.bloodbank.domain.RequestDocument;
 import in.saksham.bloodbank.repository.BloodRequestRepository;
 import in.saksham.bloodbank.repository.RequestDocumentRepository;
 import in.saksham.bloodbank.requests.dto.RequestDocumentResponse;
+import in.saksham.bloodbank.requests.dto.BloodRequestCreateRequest;
+import in.saksham.bloodbank.requests.dto.BloodRequestResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -55,7 +57,18 @@ public class RequestDocumentService {
         } catch (IOException e) {
             try { Files.deleteIfExists(destination); } catch (IOException ignored) { }
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to store the uploaded document.");
+        } catch (RuntimeException e) {
+            try { Files.deleteIfExists(destination); } catch (IOException ignored) { }
+            throw e;
         }
+    }
+
+    @Transactional
+    public BloodRequestResponse createRequestWithDocument(Long accountId, BloodRequestCreateRequest input, MultipartFile file) {
+        validateUpload(file);
+        BloodRequestResponse created = requestService.create(accountId, input);
+        upload(accountId, created.id(), file);
+        return created;
     }
 
     public void validateUpload(MultipartFile file) {

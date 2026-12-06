@@ -5,5 +5,6 @@ public record AuthResponse(
         String tokenType,
         long expiresInSeconds,
         String accountType,
-        String email) {
+        String email,
+        boolean adminManager) {
 }

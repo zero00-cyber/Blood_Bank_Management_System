@@ -1,41 +1,30 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#a51f35">
-  <title>Admin dashboard · Saksham</title>
-  <link rel="stylesheet" href="css/app.css">
-  <script src="js/api.js" defer></script>
-  <script src="js/admin.js" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#a51f35">
+  <meta name="description" content="Saksham Blood Bank administrator overview."><title>Admin overview · Saksham</title>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/saksham.svg" type="image/svg+xml"><link rel="stylesheet" href="css/app.css">
+  <script src="js/api.js" defer></script><script src="js/admin.js" defer></script>
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="index.html" aria-label="Saksham home"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a>
-    <div class="header-actions"><span id="session-label" class="session-label"></span><button id="logout-button" class="button button-quiet" type="button">Sign out</button></div>
-  </header>
-  <main class="shell page-shell">
-    <section class="page-intro"><p class="eyebrow">STAFF WORKSPACE</p><h1>Administrator dashboard</h1><p class="muted">Review stock levels and manage submitted blood requests.</p></section>
-    <nav class="page-nav" aria-label="Admin sections"><a href="#inventory">Inventory</a><a href="#requests">Requests</a></nav>
+<body data-admin-page="overview">
+  <header class="topbar"><a class="brand" href="index.html" aria-label="Saksham home"><span class="brand-mark">S</span><span>Saksham<small>Blood Bank System</small></span></a><div class="header-actions"><span id="session-label" class="session-label"></span><button id="logout-button" class="button button-quiet" type="button">Sign out</button></div></header>
+  <main class="shell wide-shell admin-shell">
     <div id="notice" class="notice hidden" role="status"></div>
-
-    <section id="inventory" class="card page-section">
-      <div class="section-heading"><div><p class="eyebrow">BLOOD STOCK</p><h2>Inventory</h2></div><button id="refresh-inventory" class="button button-quiet" type="button">Refresh inventory</button></div>
-      <div id="inventory-list" class="list-empty">Loading inventory…</div>
-      <form id="inventory-form" class="stack-form narrow-form subsection">
-        <h3>Update stock</h3>
-        <label>Component<select name="component" required></select></label>
-        <label>Blood group<select name="bloodGroup" required></select></label>
-        <label>Units available<input name="unitsAvailable" type="number" min="0" required></label>
-        <button class="button button-primary" type="submit">Save stock</button>
-      </form>
+    <section class="page-intro admin-intro"><p class="eyebrow">STAFF WORKSPACE</p><h1>Overview</h1><p class="muted">A quick view of incoming blood requests and current stock.</p></section>
+    <nav class="page-nav admin-nav" aria-label="Admin pages"><a class="active" href="admin.html" aria-current="page">Overview</a><a href="admin-requests.html">Requests</a><a href="admin-inventory.html">Inventory</a><a href="admin-donors.html">Donors</a><a href="admin-camps.html">Camps &amp; updates</a><a class="hidden" data-manager-only href="admin-employees.html">Employees</a></nav>
+    <section class="admin-stats page-section" aria-label="Blood bank overview">
+      <article class="card admin-stat"><span class="eyebrow">REQUESTS NEEDING REVIEW</span><strong id="stat-pending">—</strong><span class="muted">Submitted or under review</span></article>
+      <article class="card admin-stat"><span class="eyebrow">TOTAL REQUESTS</span><strong id="stat-total-requests">—</strong><span class="muted">All recorded requests</span></article>
+      <article class="card admin-stat"><span class="eyebrow">INVENTORY UNITS</span><strong id="stat-inventory-units">—</strong><span class="muted">Across blood components</span></article>
     </section>
-
-    <section id="requests" class="card page-section">
-      <div class="section-heading"><div><p class="eyebrow">STAFF REVIEW</p><h2>Blood requests</h2></div><button id="refresh-admin-requests" class="button button-quiet" type="button">Refresh requests</button></div>
-      <div id="admin-requests" class="list-empty">Loading requests…</div>
+    <section class="admin-shortcuts page-section" aria-label="Admin shortcuts">
+      <a class="card admin-shortcut" href="admin-requests.html"><span class="eyebrow">STAFF REVIEW</span><h2>Review blood requests</h2><p class="muted">Check request details, documents, status, and donor follow-up.</p><strong>Open requests <span aria-hidden="true">→</span></strong></a>
+      <a class="card admin-shortcut" href="admin-inventory.html"><span class="eyebrow">BLOOD STOCK</span><h2>Manage inventory</h2><p class="muted">Update component and blood-group stock counts.</p><strong>Open inventory <span aria-hidden="true">→</span></strong></a>
+      <a class="card admin-shortcut" href="admin-donors.html"><span class="eyebrow">DONOR DIRECTORY</span><h2>Find donor contacts</h2><p class="muted">Look up donor records by blood group for staff follow-up.</p><strong>Open donors <span aria-hidden="true">→</span></strong></a>
+      <a class="card admin-shortcut" href="admin-camps.html"><span class="eyebrow">COMMUNITY</span><h2>Post a blood camp</h2><p class="muted">Add event details and draft a camp announcement for the user pages.</p><strong>Manage camp updates <span aria-hidden="true">→</span></strong></a>
+      <a class="card admin-shortcut hidden" data-manager-only href="admin-employees.html"><span class="eyebrow">TEAM ACCESS</span><h2>Manage employees</h2><p class="muted">Only the primary administrator can create staff accounts.</p><strong>Add an employee <span aria-hidden="true">→</span></strong></a>
     </section>
-    <footer><span>Saksham Blood Bank System</span><span>Administrators make all request and document review decisions.</span></footer>
+    <footer><span>Saksham Blood Bank System</span><span>Administrators make all request, donor-screening, and document-review decisions.</span></footer>
   </main>
 </body>
 </html>

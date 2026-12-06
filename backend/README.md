@@ -68,7 +68,7 @@ $env:DB_PASSWORD = 'your_local_mysql_password'
 mvn spring-boot:run
 ```
 
-The health check is `GET http://localhost:8080/api/health`. For local convenience, the default datasource assumes MySQL on `localhost:3306` and database `saksham_blood_bank`. Health and the three auth endpoints are public; other routes require a valid bearer token and the matching role.
+The health check is `GET http://localhost:8080/api/health`. For local convenience, the default datasource assumes MySQL on `localhost:3306` and database `saksham_blood_bank`. Health, public camp/impact data, availability, assistant, registration, and unified login are public; other routes require a valid bearer token and the matching role.
 
 ## Browser frontend (local MVP)
 
@@ -77,8 +77,11 @@ The frontend source is in the separate `../frontend` folder. Spring Boot can ser
 ## Authentication API
 
 - `POST /api/auth/user/register`: create a patient/donor user account. JSON fields: `email`, `password` (8–72 characters), `fullName`, `phone`, `userType` (`PATIENT`, `DONOR`, `BOTH`), and `bloodGroup` when the type includes `DONOR`.
-- `POST /api/auth/user/login`: sign in as a patient or donor.
-- `POST /api/auth/admin/login`: sign in as an administrator. Public registration cannot create an administrator.
+- `POST /api/auth/login`: sign in through the single login form. The role saved for the email determines whether it opens the member or staff workspace.
+- Public registration creates user accounts only. The primary administrator can add employee administrator accounts after re-entering their password.
+- `GET /api/admin/employees` and `POST /api/admin/employees`: primary-administrator-only staff account management. Employee creation requires the primary administrator password again.
+- `GET /api/admin/camps` and `POST /api/admin/camps`: list and publish camp name, address, date, and time. The API drafts the public announcement text.
+- `GET /api/public/camps` and `GET /api/public/impact`: upcoming camp announcements and homepage totals. Donation milestones are demo data; units provided are summed from fulfilled blood requests.
 - `GET /api/user/session` and `GET /api/admin/session`: protected checks for the corresponding role. Send `Authorization: Bearer <accessToken>` from the login response.
 
 Example patient registration body:
@@ -97,6 +100,13 @@ For `DONOR` or `BOTH`, also include a `bloodGroup`, for example `"O_POSITIVE"`.
 
 To create the first administrator, add `app.admin.initial-email` and `app.admin.initial-password` (at least 12 characters) to the local AppData secrets file, then restart once. The app creates that account with a BCrypt password hash. After it has been created, remove the initial password line from the secrets file; the admin account remains in MySQL.
 
+For a local classroom demo, the `local` profile seeds this primary administrator account if no configured administrator is present:
+
+- Email: `hr@saksham.ac.in`
+- Password: `SakshamDemoAdmin2026!`
+
+Configured credentials in the local AppData secrets file take precedence. Administrator and employee addresses must use `@saksham.ac.in`; removed accounts are disabled and their bearer tokens are rejected.
+
 ## Donor and inventory API
 
 - `PUT /api/user/donor-profile`: create or update your own donor profile using `bloodGroup`, `availability`, and optional `lastDonationDate` (`YYYY-MM-DD`). If a patient account creates a donor profile, its user type becomes `BOTH`.
@@ -104,6 +114,7 @@ To create the first administrator, add `app.admin.initial-email` and `app.admin.
 - `GET /api/availability/{bloodGroup}?units=1`: public check. It returns whether stock covers the request, whether potential donors exist, or sample alternative bank suggestions. It never returns donor names, email, or phone.
 - `GET /api/admin/inventory`: admin-only inventory listing with unit counts.
 - `PUT /api/admin/inventory/{bloodGroup}`: admin-only stock update; JSON body is `{ "unitsAvailable": 4 }`.
+- `POST /api/admin/inventory/component/{component}/{bloodGroup}/receive`: add newly received units to the existing stock; JSON body is `{ "unitsAdded": 4 }`.
 - `GET /api/admin/donors?bloodGroup=O_POSITIVE`: admin-only donor contact list for staff follow-up. It reports stored availability but does not determine eligibility or select a donor.
 
 The alternative bank names are clearly marked demo data and must be replaced with verified local information before use.
@@ -112,7 +123,7 @@ The alternative bank names are clearly marked demo data and must be replaced wit
 
 All routes below require a bearer token. User routes require a `USER` token; admin routes require an `ADMIN` token.
 
-- `POST /api/user/requests`: create a request. Body: `bloodGroup`, `unitsRequested` (1–20), `hospitalName`, `hospitalAddress`. Returns HTTP 201 and the new request ID/status.
+- `POST /api/user/requests`: create a request. Multipart form data requires a JSON `request` part with `component`, `bloodGroup`, `unitsRequested` (1–20), and `hospitalName`, plus an authorization `file` part. A request is accepted when matching inventory has units or a potential donor is available; otherwise it returns HTTP 409. Returns HTTP 201 and the new request ID/status.
 - `GET /api/user/requests`: list only the signed-in user's requests.
 - `POST /api/user/requests/{requestId}/documents`: multipart form-data, key `file`. PDF, PNG, and JPEG are accepted, up to 10 MB. Files are stored outside the project under `%USERPROFILE%\AppData\Local\SakshamBloodBank\request-documents` by default. Set `REQUEST_DOCUMENTS_DIRECTORY` to change that private local location.
 - `GET /api/user/requests/{requestId}/documents`: list metadata for the signed-in user's request documents.
@@ -137,9 +148,26 @@ The endpoint returns HTTP 503 until a key is configured. Chat text is sent to Go
 
 Postman file upload steps: choose **Body → form-data**, add a key named `file`, change its type from Text to File, and select a PDF/JPEG/PNG. Add `Authorization: Bearer <accessToken>` (or use Postman's Bearer Token authorization tab). Request and document content are private to their owner and admins; the storage folder must be backed up and moved to private object storage before public deployment.
 
+## Email notifications
+
+When SMTP is enabled, a submitted request sends a confirmation to the requester and an alert to enabled admin accounts. Requesters also receive an email when staff change a request status. Emails are sent after the database transaction commits; mail delivery failures are logged and do not undo a saved request or status change.
+
+Email is disabled by default. To enable it, add SMTP settings to `%USERPROFILE%\AppData\Local\SakshamBloodBank\local-secrets.properties`, then restart Spring Boot:
+
+```properties
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=your-sender@gmail.com
+SMTP_PASSWORD=your-google-app-password
+EMAIL_FROM=your-sender@gmail.com
+EMAIL_NOTIFICATIONS_ENABLED=true
+```
+
+For Gmail, use a Google App Password rather than your normal account password. Keep this local secrets file private. For a different provider, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, and `SMTP_PASSWORD` to that provider's SMTP settings. Until valid SMTP credentials are supplied and `EMAIL_NOTIFICATIONS_ENABLED=true`, requests continue working without sending email.
+
 ## Local verification
 
-Run `mvn test` from this backend folder. Start MySQL first, then start the Spring Boot app with `mvn spring-boot:run`. In Postman, log in through `/api/auth/user/login` or `/api/auth/admin/login`, then copy `accessToken` from the JSON response into the Bearer Token field for protected routes. The `USER` login cannot access any `/api/admin/**` route.
+Run `mvn test` from this backend folder. Start MySQL first, then start the Spring Boot app with `mvn spring-boot:run`. In Postman, log in through `/api/auth/login`, then copy `accessToken` from the JSON response into the Bearer Token field for protected routes. The `USER` role cannot access any `/api/admin/**` route.
 
 ## Remaining integrations before a public release
 
