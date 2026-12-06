@@ -21,7 +21,13 @@
       <div id="availability-result" class="result hidden" aria-live="polite"></div>
     </section>
     <section class="card request-form-card"><div class="section-heading"><div><p class="eyebrow">REQUEST SUPPORT</p><h2>Request details</h2></div></div>
-      <form id="request-form" class="stack-form request-form"><label>Component needed<select name="component" required></select></label><label>Blood group needed<select name="bloodGroup" required></select></label><label>Units needed<input name="unitsRequested" type="number" min="1" max="20" value="1" required></label><label>Hospital name<input name="hospitalName" maxlength="160" required></label><label>Hospital authorization or requisition (PDF, PNG, JPEG)<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label><button class="button button-primary" type="submit">Submit request</button></form>
+      <form id="request-form" class="stack-form request-form"><label>Component needed<select name="component" required></select></label><label>Blood group needed<select name="bloodGroup" required></select></label><label>Units needed<input name="unitsRequested" type="number" min="1" max="20" value="1" required></label><label>Hospital name<input name="hospitalName" maxlength="160" required></label><label>Hospital authorization or requisition (PDF, PNG, JPEG)<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label>
+        <div class="letter-extraction">
+          <label class="consent-option"><input name="aiConsent" type="checkbox"><span>I agree to send this letter to Google Gemini to extract request details. On the free tier, Google may use submitted content to improve its services. For this demo, use a sample letter without real patient information.</span></label>
+          <button id="extract-request-letter" class="button button-outline" type="button">Fill from request letter</button>
+          <p id="letter-extraction-status" class="muted small" role="status" aria-live="polite"></p>
+        </div>
+        <button class="button button-primary" type="submit">Submit request</button></form>
     </section>
     </div>
     <section class="card page-section"><div class="section-heading"><div><p class="eyebrow">TRACKING</p><h2>My blood requests</h2></div><button id="refresh-requests" class="button button-quiet" type="button">Refresh</button></div><div id="my-requests" class="list-empty">Loading requests…</div></section>

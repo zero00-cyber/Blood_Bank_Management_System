@@ -96,17 +96,19 @@
   function renderRequests() {
     const target = document.querySelector("#admin-requests");
     if (!target) return;
-    const status = document.querySelector("#request-status-filter")?.value || "ALL";
+    const status = document.querySelector("#request-status-filter")?.value || "ACTIVE";
     const query = document.querySelector("#request-search")?.value.trim().toLowerCase() || "";
     const rows = [...requestRows]
-      .filter((row) => status === "ALL" || row.status === status)
+      .filter((row) => status === "ALL"
+        || (status === "ACTIVE" && row.status !== "REJECTED" && row.status !== "FULFILLED")
+        || row.status === status)
       .filter((row) => [row.id, row.requesterName, row.requesterEmail, row.hospitalName]
         .some((value) => String(value || "").toLowerCase().includes(query)))
       .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt));
 
     if (!rows.length) {
       target.className = "admin-card-list list-empty";
-      target.textContent = requestRows.length ? "No requests match these filters." : "No blood requests to review.";
+      target.textContent = requestRows.length ? "No requests match these filters." : "No active blood requests to review.";
       return;
     }
 
@@ -123,9 +125,10 @@
     return `<article class="admin-request-card">
       <div class="request-card-heading"><div><p class="eyebrow">REQUEST #${row.id} · ${api.pretty(row.component)}</p><h3>${api.pretty(row.bloodGroup)} <span>· ${row.unitsRequested} unit(s)</span></h3></div><span class="status-pill status-${row.status.toLowerCase()}">${api.pretty(row.status)}</span></div>
       <div class="request-detail-grid"><div><span>Requester</span><strong>${api.escapeHtml(row.requesterName)}</strong><a href="mailto:${encodeURIComponent(row.requesterEmail || "")}">${api.escapeHtml(row.requesterEmail)}</a><small>${api.escapeHtml(row.requesterPhone || "")}</small></div><div><span>Hospital</span><strong>${api.escapeHtml(row.hospitalName)}</strong><small>Submitted ${row.createdAt ? new Date(row.createdAt).toLocaleString() : "date unavailable"}</small></div></div>
-      <div class="request-card-actions">${statusActions}<button class="button button-outline toggle-documents" data-id="${row.id}" type="button" aria-expanded="false">Review documents</button>${row.component === "WHOLE_BLOOD" && (row.status === "SUBMITTED" || row.status === "UNDER_REVIEW") ? `<button class="button button-outline toggle-outreach" data-id="${row.id}" data-group="${row.bloodGroup}" type="button" aria-expanded="false">Donor follow-up</button>` : ""}</div>
+      <p class="request-unit-progress">Free inventory: ${Number(row.unitsAvailable || 0)} · Allocated to this request: ${Number(row.unitsAllocated || 0)} / ${row.unitsRequested} unit(s)${row.component === "WHOLE_BLOOD" ? ` · Donors committed: ${Number(row.donorUnitsCommitted || 0)} · Still needed from donors: ${Number(row.donorUnitsRemaining || 0)}` : " · Donor matching is not used for this component"}</p>
+      <div class="request-card-actions">${statusActions}<button class="button button-outline toggle-documents" data-id="${row.id}" type="button" aria-expanded="false">Review documents</button>${row.component === "WHOLE_BLOOD" && (row.status === "SUBMITTED" || row.status === "UNDER_REVIEW" || row.status === "APPROVED") ? `<button class="button button-outline toggle-outreach" data-id="${row.id}" data-group="${row.bloodGroup}" type="button" aria-expanded="false">Donor follow-up</button>` : ""}</div>
       <div id="documents-${row.id}" class="document-panel hidden" aria-live="polite"></div>
-      ${row.component === "WHOLE_BLOOD" && (row.status === "SUBMITTED" || row.status === "UNDER_REVIEW") ? `<div id="outreach-${row.id}" class="document-panel hidden" aria-live="polite"></div>` : ""}
+      ${row.component === "WHOLE_BLOOD" && (row.status === "SUBMITTED" || row.status === "UNDER_REVIEW" || row.status === "APPROVED") ? `<div id="outreach-${row.id}" class="document-panel hidden" aria-live="polite"></div>` : ""}
     </article>`;
   }
 
@@ -139,11 +142,11 @@
             method: "PATCH",
             body: JSON.stringify({ status }),
           });
-          api.showNotice(`Request #${button.dataset.id} updated. If SMTP is configured, the requester receives an email update.`);
+        api.showNotice(`Request #${button.dataset.id} updated. The request page refreshes automatically; email updates are sent when SMTP is configured.`);
           await loadAdminRequests();
         } catch (error) {
           button.disabled = false;
-          api.showNotice(error.message, "error");
+          api.showNotice(error.message || "The request status could not be updated. Check the authorization document review and try again.", "error");
         }
       });
     });
@@ -242,7 +245,7 @@
       target.className = "admin-card-list donor-list";
       target.innerHTML = donors.map((donor) => `<article class="donor-card">
         <div><p class="eyebrow">${api.pretty(donor.bloodGroup)}</p><h3>${api.escapeHtml(donor.fullName)}</h3><span class="status-pill status-${donor.availability.toLowerCase()}">${api.pretty(donor.availability)}</span></div>
-        <div class="donor-contact"><a href="mailto:${encodeURIComponent(donor.email)}">${api.escapeHtml(donor.email)}</a><a href="tel:${encodeURIComponent(donor.phone)}">${api.escapeHtml(donor.phone)}</a><small>Last donation: ${donor.lastDonationDate ? new Date(`${donor.lastDonationDate}T00:00:00`).toLocaleDateString() : "Not recorded"}</small></div>
+        <div class="donor-contact"><a href="mailto:${encodeURIComponent(donor.email)}">${api.escapeHtml(donor.email)}</a><a href="tel:${encodeURIComponent(donor.phone)}">${api.escapeHtml(donor.phone)}</a><small>Last donation: ${donor.lastDonationDate ? new Date(`${donor.lastDonationDate}T00:00:00`).toLocaleDateString() : "Not recorded"}</small><small>Bank donations: ${Number(donor.bankDonationCount || 0)}</small></div>
       </article>`).join("");
     } catch (error) {
       target.className = "list-empty";
@@ -254,26 +257,41 @@
     panel.className = "document-panel";
     panel.textContent = "Loading matching donors and follow-up history…";
     try {
-      const [donors, history] = await Promise.all([
-        api.request(`/api/admin/donors?bloodGroup=${encodeURIComponent(bloodGroup)}`),
+      const [pledges, history] = await Promise.all([
+        api.request(`/api/admin/requests/${requestId}/donor-outreach/pledges`),
         api.request(`/api/admin/requests/${requestId}/donor-outreach`),
       ]);
-      const available = donors.filter((donor) => donor.availability === "AVAILABLE");
-      panel.innerHTML = `${available.length ? `<form class="outreach-form stack-form" data-request-id="${requestId}">
-        <h3>Record contact and screening</h3>
-        <label>Matching available donor<select name="donorProfileId" required>${available.map((donor) => `<option value="${donor.donorId}">${api.escapeHtml(donor.fullName)} · ${api.escapeHtml(donor.phone)}</option>`).join("")}</select></label>
+      panel.innerHTML = `${pledges.length ? `<form class="outreach-form stack-form" data-request-id="${requestId}">
+        <h3>Confirm an accepted donor</h3>
+        <label>Donor who accepted<select name="donorProfileId" required>${pledges.map((donor) => `<option value="${donor.donorProfileId}">${api.escapeHtml(donor.donorName)} · ${api.escapeHtml(donor.donorPhone)}</option>`).join("")}</select></label>
         <div class="outreach-checks"><label><input type="checkbox" name="contacted"> Donor contacted</label><label><input type="checkbox" name="screened"> Screening completed</label><label><input type="checkbox" name="donationCompleted"> Donation completed</label></div>
+        <label class="outreach-unable"><input type="checkbox" name="unableToDonate"> Donor could not donate; reopen this unit for matching</label>
         <label>Staff notes (optional)<textarea name="notes" rows="2" maxlength="500"></textarea></label>
         <button class="button button-primary" type="submit">Save follow-up</button>
-        <p class="muted small">Record the outcome after contacting the donor. Staff must confirm suitability; the system does not determine eligibility.</p>
-      </form>` : `<p class="list-empty">No available donor profiles currently match ${api.pretty(bloodGroup)}.</p>`}
+        <p class="muted small">A completed donation adds one unit to inventory. Marking a donor unable to donate releases their commitment so the remaining unit can be offered again.</p>
+      </form>` : `<p class="list-empty">No active donor commitments to follow up. ${Number(requestRows.find((row) => row.id === Number(requestId))?.donorUnitsRemaining || 0)} unit(s) remain open for matching.</p>`}
       <div class="outreach-history"><h3>Previous follow-up</h3>${history.length ? history.map((item) => `<article class="outreach-history-row"><strong>${api.escapeHtml(item.donorName)}</strong><span>${item.contacted ? "Contacted" : "Not contacted"} · ${item.screened ? "Screened" : "Not screened"} · ${item.donationCompleted ? "Donation recorded" : "No donation recorded"}</span><small>${api.escapeHtml(item.notes || "No notes")} · ${item.updatedAt ? new Date(item.updatedAt).toLocaleString() : ""}</small></article>`).join("") : `<p class="muted small">No donor follow-up has been recorded.</p>`}</div>`;
 
       const form = panel.querySelector(".outreach-form");
+      form?.querySelector('[name="donationCompleted"]')?.addEventListener("change", (event) => {
+        if (event.currentTarget.checked) form.elements.unableToDonate.checked = false;
+      });
+      form?.querySelector('[name="unableToDonate"]')?.addEventListener("change", (event) => {
+        if (event.currentTarget.checked) form.elements.donationCompleted.checked = false;
+      });
       form?.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (form.dataset.submitting === "true") return;
         const data = new FormData(form);
         const button = form.querySelector('button[type="submit"]');
+        const donationCompleted = data.has("donationCompleted");
+        if (donationCompleted && (!data.has("contacted") || !data.has("screened"))) {
+          api.showNotice("Before recording a donation, mark the donor contacted and confirm screening is complete.", "error");
+          return;
+        }
+        form.dataset.submitting = "true";
+        form.querySelectorAll("input, select, textarea, button").forEach((field) => { field.disabled = true; });
+        button.textContent = "Saving follow-up…";
         button.disabled = true;
         try {
           await api.request(`/api/admin/requests/${requestId}/donor-outreach`, {
@@ -282,13 +300,17 @@
               donorProfileId: Number(data.get("donorProfileId")),
               contacted: data.has("contacted"),
               screened: data.has("screened"),
-              donationCompleted: data.has("donationCompleted"),
+              donationCompleted,
+              unableToDonate: data.has("unableToDonate"),
               notes: data.get("notes") || null,
             }),
           });
           api.showNotice("Donor follow-up recorded.");
           await loadOutreach(requestId, bloodGroup, panel);
         } catch (error) {
+          form.dataset.submitting = "false";
+          form.querySelectorAll("input, select, textarea, button").forEach((field) => { field.disabled = false; });
+          button.textContent = "Save follow-up";
           button.disabled = false;
           api.showNotice(error.message, "error");
         }
@@ -354,8 +376,21 @@
     await loadDonors(event.currentTarget.elements.bloodGroup.value);
   });
 
+  async function loadEmailNotificationStatus() {
+    const target = document.querySelector("#email-notification-status");
+    if (!target) return;
+    try {
+      const status = await api.request("/api/admin/notifications/email-status");
+      target.textContent = status.message;
+      target.className = `muted small ${status.ready ? "email-ready" : "email-not-ready"}`;
+    } catch (error) {
+      target.textContent = `Could not check email setup: ${error.message}`;
+    }
+  }
+
   if (api.requireRole("ADMIN")) {
     if (document.querySelector("#inventory-list") || document.querySelector("#stat-inventory-units")) loadInventory();
     if (document.querySelector("#admin-requests") || document.querySelector("#stat-total-requests")) loadAdminRequests();
+    loadEmailNotificationStatus();
   }
 })();

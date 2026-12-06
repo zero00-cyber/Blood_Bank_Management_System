@@ -9,6 +9,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -32,6 +33,7 @@ public class BloodRequestEmailNotifier {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async
     public void onRequestEvent(BloodRequestNotificationEvent event) {
         if (!enabled || fromAddress.isBlank()) {
             log.info("Email notification skipped for request {} because email is not configured.", event.requestId());
@@ -67,6 +69,8 @@ public class BloodRequestEmailNotifier {
     private String requesterSubject(BloodRequestNotificationEvent event) {
         return event.newlySubmitted()
                 ? "We received your blood request #" + event.requestId()
+                : event.progressMessage() != null
+                    ? "Progress on blood request #" + event.requestId()
                 : "Blood request #" + event.requestId() + " status update";
     }
 
@@ -77,6 +81,11 @@ public class BloodRequestEmailNotifier {
             return greeting + "\n\nWe received your blood request.\n"
                     + requestSummary(event) + "\nStatus: " + event.status()
                     + "\n\nBlood-bank staff will review the request and the uploaded hospital document. We will email you when its status changes.";
+        }
+        if (event.progressMessage() != null && !event.progressMessage().isBlank()) {
+            return greeting + "\n\n" + event.progressMessage() + "\n"
+                    + requestSummary(event) + "\nCurrent status: " + event.status()
+                    + "\n\nPlease check Saksham for current progress. Staff confirm donation outcomes and request completion.";
         }
         return greeting + "\n\nThe status of your blood request has changed.\n"
                 + requestSummary(event) + "\nNew status: " + event.status()

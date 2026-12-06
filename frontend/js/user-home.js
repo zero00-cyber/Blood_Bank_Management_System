@@ -27,7 +27,7 @@ function renderMatches(rows, gender) {
           <button class="button button-outline" type="submit">Send decline</button></div>
       </form>`;
     }
-    return `<article class="data-row match-row"><strong>${api.pretty(row.component)} · ${api.pretty(row.bloodGroup)} · ${row.unitsRequested} unit(s) needed</strong><br>${api.escapeHtml(row.hospitalName)}<br><span class="muted">${api.pretty(row.status)} · ${new Date(row.createdAt).toLocaleDateString()}</span>${action}</article>`;
+      return `<article class="data-row match-row"><strong>${api.pretty(row.component)} · ${api.pretty(row.bloodGroup)} · ${row.donorUnitsRemaining} unit(s) still need a donor</strong><br>${Number(row.donorUnitsCommitted || 0)} unit(s) already committed · ${Number(row.unitsAvailable || 0)} in inventory<br>${api.escapeHtml(row.hospitalName)}<br><span class="muted">${api.pretty(row.status)} · ${new Date(row.createdAt).toLocaleDateString()}</span>${action}</article>`;
   }, "No active requests match your exact blood group, or your donor profile is currently unavailable.");
 
   target.querySelectorAll(".accept-request").forEach((button) => button.addEventListener("click", () => submitReply(button.closest(".reply-form"), true)));
@@ -76,13 +76,20 @@ async function submitReply(form, accepted, values = {}) {
   }
 }
 
-async function loadHome() {
+async function loadHome({ quiet = false } = {}) {
   try {
     const data = await api.request("/api/user/dashboard");
     document.querySelector("#welcome-name").textContent = data.fullName.split(" ")[0];
     renderMatches(data.matchingRequests || [], data.gender);
-  } catch (error) { api.showNotice(error.message, "error"); }
+  } catch (error) {
+    if (!quiet) api.showNotice(error.message, "error");
+  }
 }
 
 document.querySelector("#refresh-home").addEventListener("click", loadHome);
-if (api.requireRole("USER")) loadHome();
+if (api.requireRole("USER")) {
+  loadHome();
+  window.setInterval(() => {
+    if (document.visibilityState === "visible") loadHome({ quiet: true });
+  }, 15000);
+}

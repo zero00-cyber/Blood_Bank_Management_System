@@ -13,6 +13,8 @@ import in.saksham.bloodbank.repository.DonorProfileRepository;
 import in.saksham.bloodbank.repository.DonorRequestReplyRepository;
 import in.saksham.bloodbank.repository.UserProfileRepository;
 import in.saksham.bloodbank.requests.dto.DonorRequestReplyInput;
+import in.saksham.bloodbank.requests.DonorRequestProgressService;
+import in.saksham.bloodbank.requests.BloodRequestNotificationPublisher;
 import java.time.LocalDate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,31 +28,41 @@ public class DonorRequestReplyService {
     private final BloodRequestRepository requests;
     private final DonorRequestReplyRepository replies;
     private final InventoryService inventory;
+    private final DonorRequestProgressService progress;
+    private final BloodRequestNotificationPublisher notifications;
 
     public DonorRequestReplyService(UserProfileRepository profiles, DonorProfileRepository donors,
                                     BloodRequestRepository requests, DonorRequestReplyRepository replies,
-                                    InventoryService inventory) {
+                                    InventoryService inventory, DonorRequestProgressService progress,
+                                    BloodRequestNotificationPublisher notifications) {
         this.profiles = profiles;
         this.donors = donors;
         this.requests = requests;
         this.replies = replies;
         this.inventory = inventory;
+        this.progress = progress;
+        this.notifications = notifications;
     }
 
     @Transactional
     public DonorRequestReply respond(Long accountId, Long requestId, DonorRequestReplyInput input) {
+        var request = requests.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Blood request was not found."));
         var profile = profiles.findByAccountId(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User profile was not found."));
         DonorProfile donor = donors.findByUserProfileId(profile.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add donor details before responding."));
-        var request = requests.findById(requestId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Blood request was not found."));
         if (request.getComponent() != BloodComponent.WHOLE_BLOOD
-                || (request.getStatus() != RequestStatus.SUBMITTED && request.getStatus() != RequestStatus.UNDER_REVIEW)) {
+                || (request.getStatus() != RequestStatus.SUBMITTED && request.getStatus() != RequestStatus.UNDER_REVIEW
+                    && request.getStatus() != RequestStatus.APPROVED)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This donor request is no longer open for replies.");
         }
         if (inventory.availableUnits(request.getBloodGroup(), request.getComponent()) >= request.getUnitsRequested()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Inventory now covers this request; donor responses are no longer needed.");
+        }
+        int unitsStillNeededBeforeReply = progress.unitsStillNeeded(request);
+        if (unitsStillNeededBeforeReply == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Enough donors have already committed for the remaining units.");
         }
         if (donor.getAvailability() != DonorAvailability.AVAILABLE || donor.getBloodGroup() != request.getBloodGroup()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This request is no longer a match for your available donor profile.");
@@ -91,7 +103,12 @@ public class DonorRequestReplyService {
         }
         DonorRequestReply reply = replies.save(new DonorRequestReply(request, donor, input.accepted(), reason, other,
                 input.donationDateElsewhere()));
+        replies.flush();
         donors.save(donor);
+        if (input.accepted() && unitsStillNeededBeforeReply > 0 && progress.unitsStillNeeded(request) == 0) {
+            notifications.progressChanged(request,
+                    "Matching donors have committed all currently needed units. Staff will confirm donations and update your request.");
+        }
         return reply;
     }
 }

@@ -13,4 +13,5 @@ public record BloodRequestNotificationEvent(
         int unitsRequested,
         String hospitalName,
         RequestStatus status,
-        boolean newlySubmitted) { }
+        boolean newlySubmitted,
+        String progressMessage) { }

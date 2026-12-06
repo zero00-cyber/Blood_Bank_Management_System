@@ -77,12 +77,14 @@ public class DonorService {
     }
 
     private DonorProfileResponse toPrivateProfileResponse(DonorProfile donor) {
-        return new DonorProfileResponse(donor.getBloodGroup(), donor.getAvailability(), donor.getLastDonationDate());
+        return new DonorProfileResponse(donor.getBloodGroup(), donor.getAvailability(), donor.getLastDonationDate(),
+                donor.getBankDonationCount());
     }
 
     private AdminDonorResponse toAdminResponse(DonorProfile donor) {
         var profile = donor.getUserProfile();
         return new AdminDonorResponse(donor.getId(), profile.getFullName(), profile.getAccount().getEmail(),
-                profile.getPhone(), donor.getBloodGroup(), donor.getAvailability(), donor.getLastDonationDate());
+                profile.getPhone(), donor.getBloodGroup(), donor.getAvailability(), donor.getLastDonationDate(),
+                donor.getBankDonationCount());
     }
 }

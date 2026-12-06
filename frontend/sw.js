@@ -1,4 +1,4 @@
-const CACHE_NAME = "saksham-shell-v17";
+const CACHE_NAME = "saksham-shell-v20";
 const APP_FILES = [
   "./",
   "./index.html",

@@ -11,6 +11,7 @@ import in.saksham.bloodbank.domain.DonorAvailability;
 import in.saksham.bloodbank.domain.RequestStatus;
 import in.saksham.bloodbank.domain.UserProfile;
 import in.saksham.bloodbank.inventory.InventoryService;
+import in.saksham.bloodbank.requests.DonorRequestProgressService;
 import in.saksham.bloodbank.repository.BloodRequestRepository;
 import in.saksham.bloodbank.repository.DonorOutreachRepository;
 import in.saksham.bloodbank.repository.DonorRequestReplyRepository;
@@ -33,16 +34,19 @@ public class UserDashboardController {
     private final BloodRequestRepository requests;
     private final DonorRequestReplyRepository replies;
     private final InventoryService inventory;
+    private final DonorRequestProgressService progress;
 
     public UserDashboardController(UserProfileRepository profiles, DonorProfileRepository donors,
                                    DonorOutreachRepository outreach, BloodRequestRepository requests,
-                                   DonorRequestReplyRepository replies, InventoryService inventory) {
+                                   DonorRequestReplyRepository replies, InventoryService inventory,
+                                   DonorRequestProgressService progress) {
         this.profiles = profiles;
         this.donors = donors;
         this.outreach = outreach;
         this.requests = requests;
         this.replies = replies;
         this.inventory = inventory;
+        this.progress = progress;
     }
 
     @GetMapping
@@ -59,13 +63,15 @@ public class UserDashboardController {
 
         List<MatchNotice> matches = donor.getAvailability() == DonorAvailability.AVAILABLE ? requests
                 .findByBloodGroupAndStatusInOrderByCreatedAtDesc(donor.getBloodGroup(),
-                        List.of(RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW))
+                        List.of(RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW, RequestStatus.APPROVED))
                 .stream().filter(row -> row.getComponent() == BloodComponent.WHOLE_BLOOD)
-                .filter(row -> inventory.availableUnits(row.getBloodGroup(), row.getComponent()) < row.getUnitsRequested())
+                .filter(row -> progress.unitsStillNeeded(row) > 0)
                 .limit(10)
                 .map(row -> {
                     var reply = replies.findByBloodRequestIdAndDonorProfileId(row.getId(), donor.getId());
                     return new MatchNotice(row.getId(), row.getBloodGroup(), row.getComponent(), row.getUnitsRequested(),
+                            inventory.availableUnits(row.getBloodGroup(), row.getComponent()),
+                            progress.unitsCommitted(row.getId()), progress.unitsStillNeeded(row),
                             row.getHospitalName(), row.getStatus().name(), row.getCreatedAt(), reply.isPresent(),
                             reply.map(DonorRequestReply::isAccepted).orElse(null),
                             reply.map(item -> item.getReason() == null ? null : item.getReason().name()).orElse(null));
@@ -83,6 +89,7 @@ public class UserDashboardController {
                                     java.time.LocalDate lastDonationDate, List<MatchNotice> matchingRequests) { }
 
     public record MatchNotice(Long requestId, BloodGroup bloodGroup, BloodComponent component, int unitsRequested,
+                              int unitsAvailable, int donorUnitsCommitted, int donorUnitsRemaining,
                               String hospitalName, String status, LocalDateTime createdAt, boolean replied,
                               Boolean accepted, String responseReason) { }
 }

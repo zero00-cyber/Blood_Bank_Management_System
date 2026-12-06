@@ -220,6 +220,41 @@ h4 {
   gap: 14px;
 }
 
+.letter-extraction {
+  display: grid;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #eee2df;
+  border-radius: 10px;
+  background: #fffafa;
+}
+
+.consent-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  color: #625c5a;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.consent-option input {
+  width: 16px;
+  min-height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--red);
+}
+
+.letter-extraction .button {
+  justify-self: start;
+}
+
+.letter-extraction p {
+  margin: 0;
+}
+
 .narrow-form {
   max-width: 570px;
 }
@@ -1810,6 +1845,37 @@ footer {
   align-items: end;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
+}
+
+.request-unit-progress {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fbf5f2;
+  color: #625c5a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.outreach-unable {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.outreach-unable input {
+  width: 16px;
+  min-height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--red);
+}
+
+.email-not-ready {
+  color: #9b3b27;
+}
+
+.email-ready {
+  color: #267349;
 }
 
 .outreach-form h3,

@@ -8,5 +8,6 @@ import in.saksham.bloodbank.domain.DonorAvailability;
 public record DonorProfileResponse(
         BloodGroup bloodGroup,
         DonorAvailability availability,
-        LocalDate lastDonationDate) {
+        LocalDate lastDonationDate,
+        int bankDonationCount) {
 }

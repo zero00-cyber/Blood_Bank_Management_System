@@ -12,5 +12,6 @@ public record AdminDonorResponse(
         String phone,
         BloodGroup bloodGroup,
         DonorAvailability availability,
-        LocalDate lastDonationDate) {
+        LocalDate lastDonationDate,
+        int bankDonationCount) {
 }

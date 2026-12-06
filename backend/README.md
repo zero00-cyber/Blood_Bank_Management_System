@@ -135,7 +135,12 @@ All routes below require a bearer token. User routes require a `USER` token; adm
 - `PATCH /api/admin/requests/documents/{documentId}/review`: body `{ "status": "ACCEPTED" }` or `{ "status": "REJECTED" }`. This is an administrator decision; AI does not review or approve documents.
 - `POST /api/admin/requests/{requestId}/donor-outreach`: record an admin's follow-up with a donor. Body: `donorProfileId`, `contacted`, `screened`, `donationCompleted`, and optional `notes`. The server rejects a completed-donation record unless contacted and screened are both true, and the donor blood group matches the request.
 - `GET /api/admin/requests/{requestId}/donor-outreach`: review follow-up history.
+- `GET /api/admin/requests/{requestId}/donor-outreach/pledges`: list donors who accepted and still have an active one-unit commitment.
+- `GET /api/admin/notifications/email-status`: check whether SMTP notifications are configured; this reports readiness only and never exposes credential values.
 - `POST /api/user/assistant/chat`: authenticated informational/form-help assistant. JSON: `{ "message": "What does hospital address mean?", "mode": "REQUEST_FORM" }`. `mode` can be `INFORMATIONAL` or `REQUEST_FORM`; messages are limited to 1,500 characters. The assistant never sees uploaded files or other account data.
+
+For whole-blood requests, each active donor acceptance reserves one unit against the currently needed units. A request disappears from other donors' matching lists when the remaining need reaches zero. Staff can mark an accepted donor's follow-up as completed (adds one inventory unit) or unable to donate (releases that commitment and reopens just the remaining unit count). Request responses include current inventory, donor commitments, and remaining donor need. The admin request queue defaults to active requests; rejected and fulfilled requests remain available in the all-statuses history filter.
+- `POST /api/user/assistant/request-letter`: authenticated multipart form with `file` and `consent=true`. For an explicitly consented sample letter, Gemini returns only component, blood group, units, and hospital name; this endpoint does not save the file or submit a request. The same file stays in the form to attach to the request after the user reviews and manually submits it.
 
 The assistant calls Google's Gemini Interactions API. The default model is `gemini-3.5-flash-lite` (override with `app.ai.model` or `GEMINI_MODEL`). Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey), then add these lines to `%USERPROFILE%\AppData\Local\SakshamBloodBank\local-secrets.properties` and restart Spring Boot:
 
@@ -144,13 +149,13 @@ app.ai.api-key=your_gemini_api_key
 app.ai.model=gemini-3.5-flash-lite
 ```
 
-The endpoint returns HTTP 503 until a key is configured. Chat text is sent to Google Gemini with response storage disabled; the API response warns users not to include patient identifiers, phone numbers, passwords, or other private information. Do not send documents to the assistant. Google provides a no-cost tier for eligible models, subject to changing quotas and limits; free-tier data may be used to improve Google's products and may be reviewed by people. Use the assistant only for non-sensitive generic questions. See Google's [pricing and free-tier limits](https://ai.google.dev/gemini-api/docs/pricing), [data-use terms](https://ai.google.dev/gemini-api/terms), and [Interactions API reference](https://ai.google.dev/api/interactions-api).
+The AI endpoints return HTTP 503 until a key is configured. Chat text and a letter selected for extraction are sent to Google Gemini with response storage disabled. Use only sample letters without real patient information: Google says free-tier content may be used to improve its services. Do not use this demo feature with real patient documents. See Google's [pricing and free-tier limits](https://ai.google.dev/gemini-api/docs/pricing), [data-use terms](https://ai.google.dev/gemini-api/terms), [Interactions API reference](https://ai.google.dev/api/interactions-api), and [document processing guide](https://ai.google.dev/gemini-api/docs/document-processing).
 
 Postman file upload steps: choose **Body → form-data**, add a key named `file`, change its type from Text to File, and select a PDF/JPEG/PNG. Add `Authorization: Bearer <accessToken>` (or use Postman's Bearer Token authorization tab). Request and document content are private to their owner and admins; the storage folder must be backed up and moved to private object storage before public deployment.
 
 ## Email notifications
 
-When SMTP is enabled, a submitted request sends a confirmation to the requester and an alert to enabled admin accounts. Requesters also receive an email when staff change a request status. Emails are sent after the database transaction commits; mail delivery failures are logged and do not undo a saved request or status change.
+When SMTP is enabled, a submitted request sends a confirmation to the requester and an alert to enabled admin accounts. Requesters also receive an email when staff change a request status, sufficient donors commit, a donation is confirmed, or an unsuccessful pledge reopens the remaining donor need. Emails are sent after the database transaction commits; mail delivery failures are logged and do not undo a saved request or status change. User request and donor-match pages refresh progress every 15 seconds while open.
 
 Email is disabled by default. To enable it, add SMTP settings to `%USERPROFILE%\AppData\Local\SakshamBloodBank\local-secrets.properties`, then restart Spring Boot:
 

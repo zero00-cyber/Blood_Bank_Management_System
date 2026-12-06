@@ -35,6 +35,10 @@ public class BloodRequest extends BaseEntity {
     @Column(name = "units_requested", nullable = false)
     private int unitsRequested;
 
+    @Min(0)
+    @Column(name = "units_allocated", nullable = false, columnDefinition = "integer not null default 0")
+    private int unitsAllocated;
+
     @NotBlank
     @Size(max = 160)
     @Column(name = "hospital_name", nullable = false, length = 160)
@@ -71,9 +75,16 @@ public class BloodRequest extends BaseEntity {
     public BloodGroup getBloodGroup() { return bloodGroup; }
     public BloodComponent getComponent() { return component; }
     public int getUnitsRequested() { return unitsRequested; }
+    public int getUnitsAllocated() { return unitsAllocated; }
     public String getHospitalName() { return hospitalName; }
     public String getHospitalAddress() { return hospitalAddress; }
     public RequestStatus getStatus() { return status; }
 
     public void setStatus(RequestStatus status) { this.status = status; }
+    public void addUnitsAllocated(int units) {
+        if (units < 0 || unitsAllocated + units > unitsRequested) {
+            throw new IllegalArgumentException("Allocated units must be within the requested amount.");
+        }
+        unitsAllocated += units;
+    }
 }

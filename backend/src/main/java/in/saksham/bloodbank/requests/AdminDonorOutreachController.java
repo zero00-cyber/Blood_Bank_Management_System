@@ -23,6 +23,11 @@ public class AdminDonorOutreachController {
     @GetMapping
     public List<DonorOutreachResponse> list(@PathVariable Long requestId) { return service.list(requestId); }
 
+    @GetMapping("/pledges")
+    public List<DonorOutreachService.ActiveDonorPledge> pledges(@PathVariable Long requestId) {
+        return service.listActivePledges(requestId);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DonorOutreachResponse record(@PathVariable Long requestId, @Valid @RequestBody DonorOutreachCreateRequest input) {

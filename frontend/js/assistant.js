@@ -21,6 +21,8 @@
     const form = dock.querySelector(".assistant-chat-form");
     const input = form.elements.message;
     let greeted = false;
+    let requestDraft = {};
+    let awaitingField = "";
 
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -64,6 +66,72 @@
       launcher.focus();
     });
 
+    async function handleRequestCopilot(message) {
+      if (/\b(start over|clear (?:the )?draft|new request)\b/i.test(message)) {
+        requestDraft = {};
+        awaitingField = "";
+        messages.querySelectorAll(".assistant-prefill-button").forEach((button) => button.remove());
+        addBubble("I cleared the assistant draft. Tell me the component, blood group, number of units, and hospital name—together or one at a time.", "assistant");
+        return true;
+      }
+
+      const invalidUnits = message.match(/\b(0|\d{2,})\s*(?:units?|bags?)\b/i);
+      if (invalidUnits && (Number(invalidUnits[1]) < 1 || Number(invalidUnits[1]) > 20)) {
+        delete requestDraft.unitsRequested;
+        awaitingField = "unitsRequested";
+        addBubble("The form accepts 1 to 20 units per request. Tell me a number in that range.", "assistant");
+        return true;
+      }
+
+      const parsed = extractFormDetails(message, requestDraft, awaitingField);
+      const hasDetails = Object.keys(parsed).length > 0;
+      const explicitAction = /\b(help me fill|fill (?:out )?(?:the )?form|prepare (?:a )?request|(?:i|we) need|looking for|check (?:again|availability|stock)|recheck)\b/i.test(message);
+      if (!hasDetails && !explicitAction) return false;
+      messages.querySelectorAll(".assistant-prefill-button").forEach((button) => button.remove());
+      Object.assign(requestDraft, parsed);
+
+      const requiredFields = ["component", "bloodGroup", "unitsRequested", "hospitalName"];
+      const missing = requiredFields.filter((field) => !requestDraft[field]);
+      if (missing.length) {
+        awaitingField = missing.length === 1 ? missing[0] : "";
+        const labels = {
+          component: "component (whole blood, red cells, plasma, platelets, or cryoprecipitate)",
+          bloodGroup: "blood group (for example, O+)",
+          unitsRequested: "number of units (1–20)",
+          hospitalName: "hospital name",
+        };
+        const known = requiredFields.filter((field) => requestDraft[field]).map((field) => {
+          const value = field === "unitsRequested" ? requestDraft[field] + " unit(s)" : assistantApi.pretty(requestDraft[field]);
+          return labels[field].split(" (")[0] + ": " + value;
+        });
+        const prefix = known.length ? "Got it so far: " + known.join(" · ") + ". " : "";
+        addBubble(prefix + "I still need " + missing.map((field) => labels[field]).join(", ") + ". You can send them together or one at a time.", "assistant");
+        return true;
+      }
+      awaitingField = "";
+
+      const summary = assistantApi.pretty(requestDraft.component) + " · "
+        + assistantApi.pretty(requestDraft.bloodGroup) + " · "
+        + requestDraft.unitsRequested + " unit(s) · " + requestDraft.hospitalName;
+      addBubble("Checking live availability for " + summary + "…", "assistant");
+      try {
+        const availability = await assistantApi.request(
+          "/api/availability/" + encodeURIComponent(requestDraft.bloodGroup)
+          + "?component=" + encodeURIComponent(requestDraft.component)
+          + "&units=" + encodeURIComponent(requestDraft.unitsRequested),
+        );
+        addBubble(formatAvailabilityMessage(availability), "assistant");
+        if (availability.unitsAvailable > 0 || availability.potentialDonorsAvailable) {
+          addBubble("I can fill these details into the request form. You’ll still need to attach the hospital authorization document and review the form before submitting.", "assistant");
+          addSuggestionAction({ ...requestDraft }, messages, addBubble);
+        }
+      } catch (error) {
+        addBubble("I couldn't check live availability just now (" + error.message + "). I can still prepare the form; it will check availability again when you submit.", "assistant");
+        addSuggestionAction({ ...requestDraft }, messages, addBubble);
+      }
+      return true;
+    }
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const message = input.value.trim();
@@ -73,10 +141,7 @@
       const sendButton = form.querySelector("button[type='submit']");
       sendButton.disabled = true;
 
-      const suggestion = formMode ? extractFormDetails(message) : null;
-      if (suggestion && Object.values(suggestion).some(Boolean)) {
-        addBubble("I picked out these details. Review them before using; anything you didn’t provide will stay unchanged.", "assistant");
-        addSuggestionAction(suggestion, messages);
+      if (formMode && await handleRequestCopilot(message)) {
         sendButton.disabled = false;
         input.focus();
         return;
@@ -98,11 +163,32 @@
     });
   }
 
-  function extractFormDetails(message) {
+  function formatAvailabilityMessage(data) {
+    const item = assistantApi.pretty(data.component) + " · " + assistantApi.pretty(data.bloodGroup);
+    if (data.unitsAvailable >= data.unitsRequested) {
+      return "Live check: " + data.unitsAvailable + " unit(s) of " + item + " are in inventory, enough for this request. The blood bank will confirm the final details.";
+    }
+    if (data.unitsAvailable > 0 && data.potentialDonorsAvailable) {
+      return "Live check: " + data.unitsAvailable + " of " + data.unitsRequested + " requested " + item + " unit(s) are in inventory, and potential matching whole-blood donor record(s) are available for follow-up. Donors are not confirmed until staff contact and screen them.";
+    }
+    if (data.unitsAvailable > 0) {
+      return "Live check: " + data.unitsAvailable + " of " + data.unitsRequested + " requested " + item + " unit(s) are in inventory. No potential matching donor is currently listed, but a request can be submitted because some stock is available. Staff will review the remaining need.";
+    }
+    if (data.potentialDonorsAvailable) {
+      return "Live check: " + item + " is not currently in inventory, but potential matching whole-blood donor record(s) are available. A request can be submitted; staff will confirm donor suitability.";
+    }
+    const alternatives = data.alternativeBanks && data.alternativeBanks.length
+      ? " Alternative blood banks to try: " + data.alternativeBanks.join(", ") + "."
+      : " Check with another nearby blood bank.";
+    return "Live check: neither inventory nor a potential matching donor is available for " + item
+      + ". This request cannot be submitted through Saksham under the current availability rule." + alternatives;
+  }
+
+  function extractFormDetails(message, currentDraft = {}, awaitingField = "") {
     const details = {};
     const componentRules = [
       ["WHOLE_BLOOD", /\bwhole\s+blood\b/i],
-      ["RED_CELLS", /\b(?:red\s+cells?|packed\s+red\s+cells?)\b/i],
+      ["RED_CELLS", /\b(?:red\s+cells?|packed\s+(?:red\s+)?cells?|prbc|rbc)\b/i],
       ["PLASMA", /\bplasma\b/i],
       ["PLATELETS", /\bplatelets?\b/i],
       ["CRYOPRECIPITATE", /\bcryo(?:precipitate)?\b/i],
@@ -117,13 +203,23 @@
       details.bloodGroup = `${type}_${positive ? "POSITIVE" : "NEGATIVE"}`;
     }
 
-    const units = message.match(/\b(\d{1,2})\s*(?:units?|bags?)\b/i);
-    if (units && Number(units[1]) >= 1 && Number(units[1]) <= 20) details.unitsRequested = Number(units[1]);
+    const numberWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+    const units = message.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:units?|bags?)\b/i);
+    const standaloneCount = message.match(/^\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*$/i);
+    const correction = currentDraft.unitsRequested && message.match(/\b(?:actually|change|make it|use)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
+    const countToken = units ? units[1] : correction ? correction[1] : standaloneCount ? standaloneCount[1] : null;
+    const unitCount = countToken ? (Number(countToken) || numberWords[countToken.toLowerCase()]) : null;
+    if (unitCount && unitCount >= 1 && unitCount <= 20) details.unitsRequested = unitCount;
 
-    const hospitalSegment = message.split(/[\n,;]+/).find((segment) => /\bhospital\b/i.test(segment));
+    const labeledHospital = message.match(/\bhospital(?:\s+name)?\s*(?:is|:|=|will be|should be)\s*([^,\n;]+)/i);
+    const hospitalSegment = labeledHospital && labeledHospital[1]
+      ? labeledHospital[1]
+      : message.split(/[\n,;]+/).find((segment) => /\bhospital\b/i.test(segment))
+        || (awaitingField === "hospitalName" ? message.trim() : null);
     if (hospitalSegment) {
       const hospitalName = hospitalSegment
-        .replace(/^\s*(?:hospital(?:\s+name)?\s*(?:is|:)?\s*)/i, "")
+        .replace(/^.*\b(?:at|to)\s+/i, "")
+        .replace(/^\s*(?:hospital(?:\s+name)?\s*(?:is|:|=)?\s*)/i, "")
         .replace(/\s*(?:[-–—:]\s*)?(?:help me|please help|can you|fill (?:the )?form|assist me|show me)\b[\s\S]*$/i, "")
         .replace(/\s*(?:,|;|:|[-–—])\s*$/g, "")
         .trim();
@@ -132,18 +228,20 @@
     return details;
   }
 
-  function addSuggestionAction(suggestion, messages) {
+  function addSuggestionAction(suggestion, messages, addBubble) {
     const applyButton = document.createElement("button");
     applyButton.type = "button";
     applyButton.className = "button button-outline assistant-prefill-button";
     applyButton.textContent = document.querySelector("#request-form")
-      ? "Use these values in the form"
-      : "Open request form with these values";
+      ? "Fill request form"
+      : "Continue to request form";
     applyButton.addEventListener("click", () => {
       const requestForm = document.querySelector("#request-form");
       if (requestForm) {
         applySuggestion(requestForm, suggestion);
-        addBubble("Done. I added those values. Review them, attach the hospital authorization document, then submit the request.", "assistant");
+        addBubble("Done. I filled the form details. Review them, attach the hospital authorization document, then submit.", "assistant");
+        requestForm.scrollIntoView({ behavior: "smooth", block: "center" });
+        requestForm.elements.file.focus({ preventScroll: true });
       } else {
         sessionStorage.setItem("saksham.request.formSuggestion", JSON.stringify(suggestion));
         window.location.href = assistantApi.pageUrl("request.html");

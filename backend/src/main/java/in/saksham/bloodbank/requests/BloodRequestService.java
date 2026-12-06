@@ -10,11 +10,12 @@ import in.saksham.bloodbank.domain.UserProfile;
 import in.saksham.bloodbank.repository.AccountRepository;
 import in.saksham.bloodbank.repository.BloodRequestRepository;
 import in.saksham.bloodbank.repository.UserProfileRepository;
+import in.saksham.bloodbank.repository.RequestDocumentRepository;
+import in.saksham.bloodbank.domain.DocumentReviewStatus;
 import in.saksham.bloodbank.inventory.InventoryService;
 import in.saksham.bloodbank.requests.dto.AdminBloodRequestResponse;
 import in.saksham.bloodbank.requests.dto.BloodRequestCreateRequest;
 import in.saksham.bloodbank.requests.dto.BloodRequestResponse;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +26,22 @@ public class BloodRequestService {
     private final AccountRepository accounts;
     private final UserProfileRepository profiles;
     private final BloodRequestRepository requests;
+    private final RequestDocumentRepository documents;
     private final InventoryService inventory;
-    private final ApplicationEventPublisher events;
+    private final DonorRequestProgressService progress;
+    private final BloodRequestNotificationPublisher notifications;
 
     public BloodRequestService(AccountRepository accounts, UserProfileRepository profiles, BloodRequestRepository requests,
-                               InventoryService inventory, ApplicationEventPublisher events) {
+                               RequestDocumentRepository documents,
+                               InventoryService inventory, DonorRequestProgressService progress,
+                               BloodRequestNotificationPublisher notifications) {
         this.accounts = accounts;
         this.profiles = profiles;
         this.requests = requests;
+        this.documents = documents;
         this.inventory = inventory;
-        this.events = events;
+        this.progress = progress;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -66,14 +73,44 @@ public class BloodRequestService {
     }
 
     @Transactional
+    public void reconcileApprovedAllocations() {
+        for (BloodRequest approved : requests.findByStatusOrderByCreatedAtAsc(RequestStatus.APPROVED)) {
+            BloodRequest locked = requests.findByIdForUpdate(approved.getId()).orElse(null);
+            if (locked == null || locked.getStatus() != RequestStatus.APPROVED) continue;
+            int outstanding = locked.getUnitsRequested() - locked.getUnitsAllocated();
+            if (outstanding <= 0) continue;
+            int deducted = inventory.deductAvailableUnits(locked.getBloodGroup(), locked.getComponent(), outstanding);
+            locked.addUnitsAllocated(deducted);
+        }
+    }
+
+    @Transactional
     public AdminBloodRequestResponse updateStatus(Long requestId, RequestStatus next) {
-        BloodRequest request = requests.findById(requestId)
+        BloodRequest request = requests.findByIdForUpdate(requestId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Blood request was not found."));
         if (!RequestStatusPolicy.canTransition(request.getStatus(), next)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Request status cannot move from " + request.getStatus() + " to " + next + ".");
         }
+        if (next == RequestStatus.APPROVED
+                && !documents.existsByBloodRequest_IdAndReviewStatus(request.getId(), DocumentReviewStatus.ACCEPTED)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot approve this request: no authorization document has been accepted. Review and accept an uploaded document first.");
+        }
+        if (next == RequestStatus.APPROVED && progress.unitsStillNeeded(request) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This request still needs " + progress.unitsStillNeeded(request)
+                            + " unit(s) from inventory or accepted donor commitments before it can be approved.");
+        }
+        if (next == RequestStatus.FULFILLED && request.getUnitsAllocated() < request.getUnitsRequested()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The request cannot be marked fulfilled until inventory covers all requested units.");
+        }
         boolean changed = request.getStatus() != next;
+        if (changed && next == RequestStatus.APPROVED) {
+            int stillToAllocate = request.getUnitsRequested() - request.getUnitsAllocated();
+            request.addUnitsAllocated(inventory.deductAvailableUnits(request.getBloodGroup(), request.getComponent(), stillToAllocate));
+        }
         request.setStatus(next);
         if (changed) publishEmailEvent(request, false);
         return toAdminResponse(request);
@@ -89,20 +126,19 @@ public class BloodRequestService {
 
     private BloodRequestResponse toResponse(BloodRequest r) {
         return new BloodRequestResponse(r.getId(), r.getBloodGroup(), r.getComponent(), r.getUnitsRequested(), r.getHospitalName(),
-                r.getHospitalAddress(), r.getStatus(), r.getCreatedAt());
+                r.getHospitalAddress(), r.getStatus(), r.getCreatedAt(), inventory.availableUnits(r.getBloodGroup(), r.getComponent()),
+                progress.unitsCommitted(r.getId()), progress.unitsStillNeeded(r), r.getUnitsAllocated());
     }
 
     private AdminBloodRequestResponse toAdminResponse(BloodRequest r) {
         UserProfile p = r.getRequester();
         return new AdminBloodRequestResponse(r.getId(), p.getFullName(), p.getAccount().getEmail(), p.getPhone(),
                 r.getBloodGroup(), r.getComponent(), r.getUnitsRequested(), r.getHospitalName(), r.getHospitalAddress(),
-                r.getStatus(), r.getCreatedAt());
+                r.getStatus(), r.getCreatedAt(), inventory.availableUnits(r.getBloodGroup(), r.getComponent()),
+                progress.unitsCommitted(r.getId()), progress.unitsStillNeeded(r), r.getUnitsAllocated());
     }
 
     private void publishEmailEvent(BloodRequest request, boolean newlySubmitted) {
-        UserProfile requester = request.getRequester();
-        events.publishEvent(new BloodRequestNotificationEvent(request.getId(), requester.getFullName(),
-                requester.getAccount().getEmail(), request.getBloodGroup(), request.getComponent(),
-                request.getUnitsRequested(), request.getHospitalName(), request.getStatus(), newlySubmitted));
+        notifications.statusChanged(request, newlySubmitted);
     }
 }

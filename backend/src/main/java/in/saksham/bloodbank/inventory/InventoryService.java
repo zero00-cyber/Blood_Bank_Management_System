@@ -68,6 +68,23 @@ public class InventoryService {
         return updateInventory(bloodGroup, component, current + unitsAdded);
     }
 
+    @Transactional
+    public int deductAvailableUnits(BloodGroup bloodGroup, BloodComponent component, int unitsRequested) {
+        if (unitsRequested <= 0) return 0;
+        if (component == BloodComponent.WHOLE_BLOOD) {
+            return inventoryItemRepository.findWithLockingByBloodGroup(bloodGroup).map(item -> {
+                int deducted = Math.min(item.getUnitsAvailable(), unitsRequested);
+                item.setUnitsAvailable(item.getUnitsAvailable() - deducted);
+                return deducted;
+            }).orElse(0);
+        }
+        return componentInventoryRepository.findWithLockingByBloodGroupAndComponent(bloodGroup, component).map(item -> {
+            int deducted = Math.min(item.getUnitsAvailable(), unitsRequested);
+            item.setUnitsAvailable(item.getUnitsAvailable() - deducted);
+            return deducted;
+        }).orElse(0);
+    }
+
     @Transactional(readOnly = true)
     public AvailabilityResponse checkAvailability(BloodGroup bloodGroup, BloodComponent component, int unitsRequested) {
         int unitsAvailable = availableUnits(bloodGroup, component);

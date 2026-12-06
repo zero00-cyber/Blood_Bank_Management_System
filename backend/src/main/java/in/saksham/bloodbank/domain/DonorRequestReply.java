@@ -27,6 +27,9 @@ public class DonorRequestReply extends BaseEntity {
     @Column(nullable = false)
     private boolean accepted;
 
+    @Column(name = "pledge_active", nullable = false, columnDefinition = "boolean not null default true")
+    private boolean pledgeActive = true;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 32)
     private DonorResponseReason reason;
@@ -52,6 +55,8 @@ public class DonorRequestReply extends BaseEntity {
     public BloodRequest getBloodRequest() { return bloodRequest; }
     public DonorProfile getDonorProfile() { return donorProfile; }
     public boolean isAccepted() { return accepted; }
+    public boolean isPledgeActive() { return pledgeActive; }
+    public void setPledgeActive(boolean pledgeActive) { this.pledgeActive = pledgeActive; }
     public DonorResponseReason getReason() { return reason; }
     public String getOtherReason() { return otherReason; }
     public LocalDate getDonationDateElsewhere() { return donationDateElsewhere; }

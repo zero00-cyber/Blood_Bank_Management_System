@@ -1,6 +1,7 @@
 const api = window.SakshamApi;
 const form = document.querySelector("#donor-form");
 const dateWrap = document.querySelector("#donation-date-wrap");
+const donationSummary = document.querySelector("#donation-summary");
 
 function syncDonationDate() {
   const needed = form.elements.availability.value === "RECENTLY_DONATED";
@@ -30,6 +31,7 @@ if (api.requireRole("USER")) {
       form.elements.bloodGroup.value = donor.bloodGroup;
       form.elements.availability.value = donor.availability;
       form.elements.lastDonationDate.value = donor.lastDonationDate || "";
+      donationSummary.textContent = `Bank donations: ${Number(donor.bankDonationCount || 0)} · Last donation: ${donor.lastDonationDate ? new Date(`${donor.lastDonationDate}T00:00:00`).toLocaleDateString() : "Not recorded"}`;
     }
     if (profile.gender) form.elements.gender.value = profile.gender;
     if (profile.bloodGroup) {
