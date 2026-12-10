@@ -28,7 +28,7 @@ public class EmailNotificationStatusController {
         boolean ready = enabled && senderConfigured && smtpCredentialsConfigured;
         String message = ready
                 ? "Email notifications are enabled. Delivery still depends on the SMTP provider accepting each message."
-                : "Email is not ready. In local-secrets.properties set EMAIL_NOTIFICATIONS_ENABLED=true, SMTP_USERNAME, SMTP_PASSWORD, and EMAIL_FROM, then restart Spring Boot.";
+                : "Email is not ready. Set EMAIL_NOTIFICATIONS_ENABLED=true, SMTP_USERNAME, SMTP_PASSWORD, and EMAIL_FROM in the active environment. For Render, use the service Environment settings; for local runs, use local-secrets.properties. Then redeploy or restart Spring Boot.";
         return new EmailStatus(ready, message);
     }
 

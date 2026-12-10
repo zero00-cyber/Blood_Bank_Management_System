@@ -49,7 +49,8 @@
 
   async function request(path, options = {}) {
     const headers = new Headers(options.headers || {});
-    const token = getToken();
+    const publicAuthRequest = path === "/api/auth/login" || path === "/api/auth/user/register";
+    const token = publicAuthRequest ? "" : getToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
