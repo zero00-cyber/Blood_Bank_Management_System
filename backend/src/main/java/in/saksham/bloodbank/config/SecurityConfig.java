@@ -118,7 +118,9 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/", "/index.html", "/user.html", "/admin.html", "/admin-requests.html",
+                        .requestMatchers("/", "/index.html", "/login.html", "/signup.html", "/availability.html",
+                                "/manifest.webmanifest", "/sw.js", "/icons/**",
+                                "/user.html", "/admin.html", "/admin-requests.html",
                                 "/admin-inventory.html", "/admin-donors.html",
                                 "/css/**", "/js/**", "/favicon.ico",
                                 "/admin-camps.html", "/admin-employees.html", "/api/health", "/api/availability/**",
