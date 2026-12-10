@@ -1,0 +1,10 @@
+.git
+.github
+outputs
+work
+**/target
+**/.idea
+**/.vscode
+**/local-secrets.properties
+**/.env
+**/*.iml

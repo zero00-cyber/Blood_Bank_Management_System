@@ -1,5 +1,9 @@
 (() => {
-  const apiBase = "http://localhost:8080";
+  const localHosts = ["localhost", "127.0.0.1"];
+  const apiBase = window.SAKSHAM_API_BASE ||
+    (localHosts.includes(window.location.hostname) && window.location.port === "5500"
+      ? "http://localhost:8080"
+      : "");
   const tokenKey = "saksham.accessToken";
   const roleKey = "saksham.accountType";
   const emailKey = "saksham.email";

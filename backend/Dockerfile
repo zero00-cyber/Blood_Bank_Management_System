@@ -1,19 +1,17 @@
 
 FROM maven:3.9-eclipse-temurin-21 AS build
 
-WORKDIR /app
-
-COPY pom.xml .
-COPY src ./src
-
-RUN mvn clean package -DskipTests
+WORKDIR /build
+COPY backend/pom.xml backend/pom.xml
+COPY backend/src backend/src
+RUN mvn -f backend/pom.xml clean package -DskipTests
 
 FROM eclipse-temurin:21-jre
 
-WORKDIR /app
-
-COPY --from=build /app/target/*.jar app.jar
+# Spring Boot serves the static frontend from ../frontend while running in /app/backend.
+WORKDIR /app/backend
+COPY --from=build /build/backend/target/*.jar /app/backend/app.jar
+COPY frontend /app/frontend
 
 EXPOSE 8080
-
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70.0", "-jar", "/app/backend/app.jar"]
